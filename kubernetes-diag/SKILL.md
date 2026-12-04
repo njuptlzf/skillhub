@@ -13,6 +13,7 @@ Diagnose Kubernetes node failures by collecting consistent node bundles, compari
 - [collector-selection.md](reference/collector-selection.md) — Map deployment type, runtime, symptoms to collector modules.
 - [component-specific-checks.md](reference/component-specific-checks.md) — When and how to trigger per-component deep-dive scripts.
 - [diagnostic-file-map.md](reference/diagnostic-file-map.md) — What each generic collected file means.
+- **Step 0.7 (below)** — kubelet `/logs/` channel: read-only node `syslog` / `kern.log` / `dmesg` for **all nodes at once**, no host shell needed. **First move** whenever a kubeconfig exists; only fall back to SSH or mode B bundles when it cannot answer.
 - [analysis-playbook.md](reference/analysis-playbook.md) — Layered diagnosis protocol: classify, collect evidence, decide.
 - [industry-baseline.md](reference/industry-baseline.md) — Official baselines for cgroup, CRI, kube-proxy, CNI, and node debugging.
 - [inspection-baseline.md](reference/inspection-baseline.md) — Health thresholds for inspection mode.
@@ -104,6 +105,54 @@ When existing logs are insufficient, generate read-only diagnostic commands spec
 For detailed methodology, see [reference/business-call-chain.md](reference/business-call-chain.md).
 For a real-world case where this approach identified Redis as root cause, see [examples/redis-silent-failure.md](examples/redis-silent-failure.md).
 
+### Step 0.7: Node log channel — kubelet `/logs/` (preferred, works across all nodes)
+
+When a kubeconfig is available, **pull node logs through the kubelet API before** asking for SSH access, offline bundles, or customer screenshots. It is read-only, hits every node the same way, and needs no shell on the host.
+
+```bash
+N=v-pers-node2.example.net
+# 1) List what the endpoint exposes (root = that node's /var/log)
+kubectl get --raw "/api/v1/nodes/$N/proxy/logs/"
+# 2) Pull specific files
+TMO="timeout 60"
+$TMO kubectl get --raw "/api/v1/nodes/$N/proxy/logs/syslog"   > /tmp/syslog-$N.txt   2>/dev/null
+$TMO kubectl get --raw "/api/v1/nodes/$N/proxy/logs/kern.log" > /tmp/kern-$N.txt     2>/dev/null
+$TMO kubectl get --raw "/api/v1/nodes/$N/proxy/logs/dmesg"    > /tmp/dmesg-$N.txt    2>/dev/null
+# 3) Horizontal sweep over every node (build the per-node evidence table from this)
+for N in $(kubectl get nodes -o name | sed 's#node/##'); do
+  $TMO kubectl get --raw "/api/v1/nodes/$N/proxy/logs/syslog" 2>/dev/null > /tmp/syslog-$N.txt || echo "skip $N"
+done
+```
+
+**Facts and limits (verify, do not assume):**
+
+- Root of the endpoint is the node's `/var/log`. Text files work (`syslog`, `kern.log`, `messages`, `dpkg.log`, `apt/`), including rotated `*.1` / `*.gz` entries listed by the index.
+- `dmesg` is frequently served **empty** (kernel `dmesg_restrict` / restricted view). Fall back to `syslog` + `kern.log`; never conclude "no kernel errors" from an empty `dmesg`.
+- `journal/` is **binary** journald and cannot be read through `--raw`. Use the syslog text mirror; real `journalctl -u kubelet --since ...` still needs a host shell or mode B.
+- The endpoint exposes **no** `/proc`, `/var/lib/kubelet`, mount table, `crictl`, or `containerd config dump`. If the question needs those, say so explicitly and escalate to SSH / offline bundle — do not silently substitute `grep` of this endpoint for missing evidence.
+- Requires RBAC `nodes/log` (cluster-admin has it). `Forbidden` and "empty file" are different conclusions — distinguish them.
+- Always bound with `timeout` and redirect `2>/dev/null` (kubectl warnings otherwise pollute stdout).
+
+**Grep recipes that pay off:**
+
+```bash
+# kubelet volume lifecycle — decisive trail for ContainerCreating / mount issues
+grep -nE "VerifyControllerAttachedVolume|MountVolume.SetUp|UnmountVolume|Volume detached|failed to process volumes" /tmp/syslog-$N.txt
+# systemd mount-unit lifecycle (unit name embeds pod UID + PV name)
+grep -nE "volumes-kubernetes\.io|volume-subpaths" /tmp/syslog-$N.txt
+# kubelet / containerd restart timeline (PID lives in the klog prefix)
+grep -nE "kubelet\[[0-9]+\]|containerd\[[0-9]+\]" /tmp/syslog-$N.txt | awk '{print $1,$2,$3,$5}' | uniq -c | head
+# storage / kernel / OS faults
+grep -Ein "nfs|Stale|not responding|hung task|blocked for more than|I/O error|oom-kill|EXT4-fs error|read-only" /tmp/kern-$N.txt /tmp/syslog-$N.txt | tail -40
+```
+
+**Interpretation rules:**
+
+- A volume mount unit that only ever shows `Deactivated successfully` and **no create/start attempt** proves kubelet never reached `mount(2)` — the fault is above the mount layer (volume tracking, attach/mount bookkeeping, unique-volume-name collision), **not** the storage backend. Never read `context deadline exceeded` as "NFS/CSI is slow".
+- Absence of `mount.nfs` / `not responding` / `Stale file handle` while other Pods mount the same PV fine is negative evidence against a storage-server fault. Confirm with a live read inside a Pod on the same node before concluding (`kubectl exec ... -- timeout 3 ls <mountPath>`, `stat -f` → `Type: nfs`).
+- A changed PID in `kubelet[<pid>]` is a kubelet restart. Correlate it with the failure window to prove or disprove "a restart will fix it" — a failure that survives the restart is not transient.
+- `/logs/pods/` lists per-pod container log files; prefer `kubectl logs` for container output and reserve this endpoint for **node-level** evidence.
+
 ## Phase 1: Inventory, Symptom Validation, and Timeline
 
 Build a compact incident table before hypothesizing.
@@ -148,11 +197,13 @@ Always compare failing node against healthy peers.
 
 Mandatory diff fields: kubelet cgroupDriver, effective SystemdCgroup, containerd version, runc version, cgroup filesystem, CRI endpoint, CNI config paths.
 
-Use `crictl info` or `containerd config dump` for effective values. Do not rely on raw grep of config files.
+Use `crictl info` or `containerd config dump` for effective values. Do not rely on raw grep of config files. (These come from a host shell or mode B bundle — the Step 0.7 `/logs/` channel cannot provide them.)
 
 ## Phase 3: Kubelet and Containerd Restart Chain
 
 Trace whether containers exit by themselves or are killed by kubelet/containerd.
+
+Start with the Step 0.7 `/logs/` channel: the `kubelet[<pid>]` prefix yields the restart timeline, and `systemd[1]` mount/slice lines yield the volume + sandbox kill chain — usually enough to classify before touching a shell.
 
 Interpretation rules:
 

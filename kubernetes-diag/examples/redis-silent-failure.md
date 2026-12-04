@@ -11,7 +11,7 @@
 
 ### Frontend (nginx) log
 ```
-getPublicKey.do → status:200, upstream_status:200, upstream_addr:10.96.1.208:8080
+getPublicKey.do → status:200, upstream_status:200, upstream_addr:<service-cluster-ip>:8080
 ```
 Request reached the backend Service and returned 200 — but the response body was null.
 
@@ -56,7 +56,7 @@ Backend log: traceId:58d1e01745e223c1 → NOT FOUND
 
 **Step 2: Verify cross-Pod routing**
 ```bash
-kubectl get po -n kd-cosmic-xk | grep mservice
+kubectl get po -n <namespace> | grep mservice
 # Only 1 replica → routing is not the issue
 ```
 
@@ -68,17 +68,18 @@ getPublicKey → likely reads from Redis (public key cache)
 
 **Step 4: Generate targeted verification**
 ```bash
+# Read REDIS_HOST and REDIS_PASSWORD from the cluster Secret at runtime; never hardcode credentials.
 # Check if Redis is responsive
-redis-cli -h redis-headless.redis-system.svc -a Cosmic@2025 PING
+redis-cli -h "$REDIS_HOST" -a "$REDIS_PASSWORD" PING
 
 # Check Redis stats for anomalies
-redis-cli -h redis-headless.redis-system.svc -a Cosmic@2025 INFO stats
+redis-cli -h "$REDIS_HOST" -a "$REDIS_PASSWORD" INFO stats
 
 # Check for keys related to public key
-redis-cli -h redis-headless.redis-system.svc -a Cosmic@2025 KEYS "*publickey*"
+redis-cli -h "$REDIS_HOST" -a "$REDIS_PASSWORD" KEYS "*publickey*"
 
 # Check Redis connected clients
-redis-cli -h redis-headless.redis-system.svc -a Cosmic@2025 CLIENT LIST
+redis-cli -h "$REDIS_HOST" -a "$REDIS_PASSWORD" CLIENT LIST
 ```
 
 ## Lessons learned

@@ -8,6 +8,7 @@ Translate deployment type, runtime, symptoms, and user hints into which collecto
 - All modules are read-only.
 - User-discovered hints are clues, not replacement for modules.
 - Collectors produce normalized output into one bundle directory.
+- **Kubeconfig available → run the in-cluster channel first** (SKILL.md Step 0.7: `kubectl get --raw /api/v1/nodes/<node>/proxy/logs/{syslog,kern.log}`). It needs no host access, is read-only, and covers every node identically; only the module bundles below (which need a host shell) can add `/proc`, mount table, `crictl`, `containerd config dump`, and binary journald.
 
 ## Always run
 
