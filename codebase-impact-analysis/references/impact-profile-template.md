@@ -1,119 +1,88 @@
 # Impact profile template
 
-An impact profile is the only place project-specific facts are allowed to live. The skill supplies the
-*method* (how to detect cross-boundary impact); the profile supplies the *map* (which repos, entry points,
-flows and words this particular product uses). Keeping them separate is what lets one shared skill serve
-every project and every agent harness without edits.
+An impact profile is the only place project-specific facts are allowed to live. The skill supplies the *method*; the profile supplies a **thin map** of this product: which repos are in one delivery chain, which entry points and dispatch mechanisms are stable, and which real failures are worth warning the next agent about. Keeping them separate lets one shared skill serve every project without edits.
 
 ## Where to put it
 
-The profile contains private local knowledge (machine paths, repo layouts, user identity) — **it must not
-be committed to a public repo**. Preferred homes are git-ignored local locations; verify with
-`git check-ignore -v <path>` before writing, and add an ignore rule on the *filename* (`impact-profile.md`)
-so any future placement is covered too. Sanitize content regardless of location: repo names relative to
-the common parent instead of absolute paths, no usernames/emails/vault directory names that identify
-personal data. Full policy: `setup-gate.md` §0d-privacy.
+The profile contains private local knowledge — **it must not be committed to a public repo**. Preferred homes are git-ignored local locations; verify with `git check-ignore -v <path>` before writing, and add an ignore rule on the *filename* (`impact-profile.md`) so any future placement is covered. Sanitize regardless: repo names relative to the common parent, no usernames, emails, vault names or machine paths. Full policy: `setup-gate.md` §0d-privacy.
+
+**One profile per product.** If the ancestor walk finds more than one, list them and ask which is canonical before writing. Do not silently maintain two — two agent-chat profiles diverged on cross-run reuse and `run_id` semantics, so a later agent could cite either version.
 
 | Situation | Location |
 |---|---|
 | Single repo, local-only (default) | `<repo>/.workbuddy/impact-profile.md` — git-ignored by construction |
-| One repo, one harness, harness dir already gitignored | `<repo>/.qoder/skills/impact-profile/SKILL.md` (add `name` + `description` frontmatter so it auto-loads) |
-| Several sibling repos forming one product | **One** file at their common parent: `<parent>/.qoder/impact-profile.md` — every repo session finds it via the ancestor walk, no per-harness copies |
-| Team-shared by explicit user decision (private repos only) | `<repo>/docs/impact-profile.md`, fully sanitized per §0d-privacy rule 3 |
+| Several sibling repos forming one product | **One** file at their common parent — every repo session finds it via the ancestor walk |
+| Team-shared by explicit user decision (private repos only) | `<repo>/docs/impact-profile.md`, fully sanitized per §0d-privacy |
 
-Content rules:
+## Content policy — exactly three sections
 
-- Record **symbols, flows, repos and relative paths** — not `file:line` locators. Line numbers rot within days and
-  a stale profile looks authoritative.
-- Fill every section from verified code (`get_architecture`, `search_graph`, `search_code`), never from naming,
-  directory layout or memory.
-- Anything unverified goes under "Open unknowns" as a written question — do not invent an answer to fill the table.
-- Re-verify after topology changes (new repo, new dispatch mechanism, renamed entry point). A profile is
-  evidence about where to look; it is not evidence about what the code does today.
+This is a **map, not a journal**. Garry Tan cut a 20,000-line CLAUDE.md to a 200-line resolver after the model got slower and less accurate; the knowledge stayed, but it stopped being loaded every turn. The same applies here: a profile that records everything decays into a junk drawer.
 
-Write-back discipline (how this file is meant to be maintained by analysis runs, not written once):
+**Allowed:**
 
-- **Fix, don't fork.** A changed entry point replaces its row; a retired flow is deleted. Two contradicting
-  rows make the profile worse than absent.
-- **§7 and §8 are the growth surface.** Every real escape appended to §7 and every gap recorded in §8 makes the
-  next analysis cheaper. A profile that never changes is either perfect or dead — usually dead.
-- **Gaps are recorded, not remembered.** If an analysis had to discover a fact that should have been here, that
-  fact goes in §8 (or straight into its table once verified). A gap that keeps reappearing is the strongest
-  signal the profile is under-specified.
-- **Never write what you did not verify.** Guessed rows look authoritative and poison every later analysis that
-  trusts them; put the question in §8 instead.
+1. **Product membership and boundary** — which repos belong to one delivery chain, which are consumed one-way, which are out of product. This is the input to multi-project freshness checks and to cross-repo stitching; the graph does not infer it.
+2. **Stable topology and vocabulary** — entry points, dispatch mechanisms, persisted-model ownership, generated-code dirs, and the business-term → identifier mapping. Symbols and relative paths only.
+3. **Known failures with a verification date** — one short entry per real escape: what was assumed, what was actually true, which gate would have caught it, and `verified: YYYY-MM-DD`.
+
+**Forbidden:**
+
+- `file:line` locators — they rot within days and a stale locator looks authoritative;
+- delivery status and progress ("已交付", "未接线", "下一步", PR/issue numbers) — a status outlives its fix and becomes a false claim;
+- conclusions or risk verdicts about current code — that is memory material, or nothing;
+- long prose chronology, copied chat summaries, or any fact not re-verified against code;
+- separate "open unknowns" ledgers — unverified questions are re-derived from code, not parked.
+
+Rule of thumb: if a row would still be true after the next merge, it may belong here. If it describes what happened in a merge, it does not.
+
+## Prune gate — run before citing a profile
+
+A profile is assumed stale until cheaply checked. Before using any row:
+
+1. **Path check** — for every referenced file or directory, confirm it still exists. A missing path is `STALE: <key> references deleted file <path>`; remove or correct the row.
+2. **Contradiction check** — same key with opposite insight, or a row contradicted by the current graph, is `CONFLICT`; keep the newer verified version, delete the older.
+3. **Age check** — re-verify any `known failures` entry older than 30 days against current code before citing it; update its `verified:` date or delete it.
+4. **Multi-profile check** — if a second `impact-profile.md` exists in the workspace/ancestor chain, stop and ask which is canonical; never merge two live profiles silently.
+
+If pruning changed the file, report `profile: stale — <what>` / `profile: pruned — <rows>` in the analysis report. If it did not, report `profile: found @ <path> — unchanged`.
+
+## Write-back discipline
+
+Write back only under the opt-in gate in `persistence.md`. When you do:
+
+- **Fix, don't fork** — a changed entry point replaces its row; a retired flow is deleted. Never append a second contradicting row.
+- **Only verified facts** — from `get_architecture` / `search_graph` / `search_code`, never from naming, directory layout, or memory.
+- **Keep it thin** — if a section is growing into a chronology, it has crossed from map into journal; delete the history and keep the current shape.
 
 ---
 
-## 1. Repos in this product
+## 1. Product membership and boundary
 
-| repo dir | cbm project name | role (frontend / api / dispatcher / agent / infra) | index together? |
+| repo dir | cbm project name | role | index together? |
 |---|---|---|---|
 |  |  |  |  |
 
-Rule to make explicit: which repos must be indexed together for a delivery-flow analysis, and which are
-irrelevant to it. This is the input to the multi-project freshness check.
+State explicitly: which repos must be indexed together for a delivery-flow analysis, which are one-way consumers, and which are out of product. The graph has no edge for npm imports or runtime module loading, so this declaration — plus locators on both sides of any hop — is what makes a cross-repo claim legitimate.
 
-## 2. Entry points per flow
+## 2. Stable topology and vocabulary
 
-The symbol that *starts* each user-facing flow, plus the repo it lives in. Downstream analysis starts here and
-walks down; it never starts from the changed function.
+Entry points per flow (symbol + repo + kind), dispatch mechanisms actually registered, persisted-model ownership, generated-code directories to ignore, and the business-term → identifier mapping.
 
-| flow | entry symbol | repo | kind (route / stream / workflow / consumer / cron) |
+| flow | entry symbol | repo | kind |
 |---|---|---|---|
 |  |  |  |  |
-
-## 3. Dispatch mechanisms
-
-What carries work between the entry point and the executor. Record the **registration call** you actually found
-(subscribe / register / queue declaration), not the mechanism you assume exists.
-
-- RPC streams: `<service>.<method>` — stage constants: `<list>`
-- Event bus / topics: `<topic>` → consumer `<handler>` in `<repo>`
-- Workflow engine: task queue `<name>`, activities `<list>`
-- Cron / scheduled jobs: `<entry>`
-
-## 4. Persisted-model ownership
-
-Which types, payload blobs, hash/version columns and platform-owned tables the upgrader maintains, and the type
-that performs upgrades. This is what makes signal S5 decidable without guessing.
-
-- upgrader type: `<pkg>.<Type>`
-- model payload / extension blob: `<field or table>`
-- version / hash columns: `<columns>`
-- domain metadata tables: `<tables>`
-
-## 5. Flow vocabulary
-
-The words the business uses, and the identifier each maps to. Used to name UI test scenarios and to recognize
-which flows a shared executor serves.
 
 | business term | identifier | notes |
 |---|---|---|
 |  |  |  |
 
-## 6. Frontend layout
+Keep prose to one line per mechanism. No `file:line`, no status, no verdict.
 
-- Generated-code directories to ignore in the direct-caller check (e.g. `src/api/gen/`, `src/services/rpc/gen/`):
-  `<paths>`
-- UI directories where a hit is a real caller: `<paths>`
-- API client layer: `<paths>`
-
-## 7. Known failures
-
-The most valuable section. One short entry per real escape — what the analysis concluded, what was true, and
-which gate would have caught it. Keep the case; drop the line numbers.
+## 3. Known failures (verified)
 
 ### <case name>
-- **Concluded:** …
+- **Assumed:** …
 - **Actually true:** …
-- **Gate that would have caught it:** `CB-FE` / `CB-ASYNC` signal `<n>` / `CB-GATE` question `<n>`
+- **Gate that would have caught it:** …
+- **verified:** `YYYY-MM-DD` (re-verify if older than 30 days)
 
-## 8. Open unknowns (gap ledger)
-
-Questions this profile cannot answer yet, each with where to look next. Every analysis run that needed a fact
-missing from this file appends it here; an entry is **deleted** once it is verified and moved into its proper
-table. A file whose §8 only grows and whose tables never change indicates nobody is writing back.
-
-An empty section right after the first write-back is a signal the profile was written from assumptions rather
-than from code.
+One short entry per real escape. Keep the case; drop the line numbers and the chronology.

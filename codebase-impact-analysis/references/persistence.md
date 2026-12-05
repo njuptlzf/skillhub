@@ -29,10 +29,10 @@ When a write is due, use `references/impact-profile-template.md` at the Step 0d 
 
 Rules that keep a profile worth reading:
 
+- **Exactly three sections** — (1) product membership and boundary, (2) stable topology and vocabulary, (3) known failures with a `verified:` date. See `references/impact-profile-template.md`. No delivery-status ledger, no `file:line`, no current-code verdicts, no open-unknowns ledger, no copied chronology. A profile is a map, not a journal.
+- **Prune before citing.** Check referenced paths still exist, check for contradictions between rows and between profiles, re-verify known failures older than 30 days, and ask which profile is canonical if more than one exists. Report `profile: pruned — <rows>` when changed.
 - **Fix, don't fork.** A changed entry point replaces its row; a retired flow is deleted. Never append a second contradicting row.
-- **No `file:line`, no risk verdicts, no PR-specific facts** — those are memory material or nothing.
 - **Only verified facts.** A profile written from guesses is worse than none.
-- **The growth surface is §7 (known failures) + §8 (open unknowns).** Each real escape and each gap is one line richer. That is how the skill improves — not by growing SKILL.md.
 - **If you cannot write files and a write is due**, emit a paste-ready block labeled `PROFILE-UPDATE → <target path>` with the exact rows. If no write is due, no block is needed.
 
 ## Memory (volatile conclusions)
