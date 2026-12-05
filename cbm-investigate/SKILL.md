@@ -11,7 +11,10 @@ This file is a **resolver**: small enough to load every time, with deep rules ro
 
 ## Step 0 — preflight
 
-Locate and load `codebase-impact-analysis` only. Emit its freshness table before the first graph query. Its MCP gate governs all structural queries; tool names are hints, not contracts — match on capability. No download or reconstruction of `investigate`. If this skill cannot be located or loaded, stop; do not fall back to Grep/Read for in-scope targets.
+1. Locate and load `codebase-impact-analysis` only. No download or reconstruction of `investigate`. If it cannot be located or loaded, stop.
+2. **Resolve the cbm MCP entry point before any structural query.** Deferred tools are not unavailable tools: a failed direct call or a generic ToolSearch miss is not evidence of an outage. Follow `codebase-impact-analysis` `references/tool-resolution.md` — load exact schemas via ToolSearch, then make a real cbm call first (`list_projects` / `index_status`); only timeout, refused connection, or an empty mounted list after resolution is an outage. A lock/config conflict is not. **Gate: no graph-backed claim until a real cbm call succeeds.** Never degrade to Grep/Read for in-scope targets before this gate passes; if it truly fails, state which step failed and stop.
+3. Emit **both** report lines before any finding: the freshness table (`project | working-tree HEAD | index head_sha | status | verdict`) and the profile state line from `codebase-impact-analysis`. `profile: found @ <path>` is allowed **only after actually opening and reading the file** — never echo a path from injected context. If you write back, read the file back and assert the exact new rows are present; a non-throwing `str.replace` or a changed mtime is not proof of write. Otherwise state `profile: absent — write-back skipped`. An omitted state line is a failure, not a style issue.
+4. **Read coverage signals before concluding.** Graph results carry `callers_total` / `total_results` beside returned rows. Read them and report coverage as N/M when truncated; never infer completeness from the rows that happened to be returned. A grep hit list is not a caller count.
 
 ## Flow — F1 → F2 → F3
 
