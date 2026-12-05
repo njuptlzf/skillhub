@@ -43,7 +43,7 @@ Stop before any analysis if `codebase-impact-analysis` cannot be located, cannot
 
 Apply this in Entry A and, after a confirmed defect, in Entry B.
 
-**Step F1 — One read-only cause check.** Use codebase-impact-analysis to locate the suspect symbol and trace inbound/outbound paths, then apply the three supplementary checkpoints below. No source edits in this step. A small, well-understood bug may be fully explained here.
+**Step F1 — One bounded read-only cause check (mandatory).** Use codebase-impact-analysis for exactly one bounded pass: symbol lookup plus inbound trace around the suspect. Run the **full Workflow 1** (depth widening, outbound trace, cross-service boundary) only when a risk signal in Entry A step 1 is present. Apply the supplementary checkpoints below only when their triggers fire. No source edits in this step. A small, well-understood bug may be fully explained here.
 
 **Step F2 — Failing test if still unclear.** If F1 cannot establish the cause with a concrete `file:line` locator, write a focused test that reproduces the reported behavior and assert it fails before any source edit. Do not guess a fix to make the test pass — the test exists to pin the failure, not to be optimized away.
 
@@ -66,7 +66,11 @@ Apply this in Entry A and, after a confirmed defect, in Entry B.
 
 ## Entry A — symptom-driven (a bug report came first)
 
-1. Load `codebase-impact-analysis`, emit the freshness table, and run **F1**. The unconditioned Workflow 1 trace runs even for a single-caller local function — "nothing much to trace" is a result, not a reason to skip. Depth, widening, and outbound direction come from Workflow 1, not from this file.
+1. Load `codebase-impact-analysis`, emit the freshness table, and run **F1** (bounded: symbol lookup + inbound trace). Run the **full Workflow 1** only when at least one risk signal is present:
+   - the fix would touch more than one file or cross a module/package boundary;
+   - the caller set is unknown, or the graph shows a wide / cross-service fan-out;
+   - the user explicitly asks for blast-radius or impact scope.
+   For a single-file, locally understood fix with a confirmed cause, skip the full trace and go to the scope gate. "Nothing much to trace" is a result, not a reason to add ceremony. Depth, widening, and outbound direction still come from Workflow 1, not from this file.
 2. Feed the blast-radius result into the fix gate: if the graph shows a wide or cross-service blast radius, or the fix would touch more than 5 files, surface it before editing and ask the user about scope. Do not make the user hear the same warning twice from two mechanisms.
 3. Run **F2** only if F1 left the cause unclear; otherwise proceed directly to **F3**.
 4. Run **F3**, then give the short report: cause + locator, test (if any), fix, rerun outcome.
@@ -78,7 +82,7 @@ Apply this in Entry A and, after a confirmed defect, in Entry B.
    - **Don't stop at the nearest consumer:** reach the end-user behavior layer or confirm a gate blocks propagation. See codebase-impact-analysis "Protection coverage verification" rule 5.
 2. If the finding is a real defect (wrong branch logic, missing guard, documented failure mode with no handling), ask the user explicitly whether to fix it now. Do not silently patch mid-analysis.
 3. If nothing actionable turned up, or the user says no: stop. The analysis is the complete answer. Do not manufacture a fix flow just because this skill exists.
-4. If the user confirms: **skip F1** — the cause is already established from code structure. State it as `Root cause hypothesis: [defect, file:line]`, run the unconditioned Workflow 1 blast-radius trace if not already done, apply the scope gate, then go straight to **F3** (F2 only if the fix still has no failing test).
+4. If the user confirms: **skip F1** — the cause is already established from code structure. State it as `Root cause hypothesis: [defect, file:line]`, run the full Workflow 1 blast-radius trace only if a risk signal from Entry A step 1 applies and it has not already been run, apply the scope gate, then go straight to **F3** (F2 remains mandatory when no failing test exists for the fix).
 
 ## Entry C — design discussion (no bug, structural understanding only)
 
