@@ -9,21 +9,31 @@ Two persistence targets with two different lifetimes. Choosing the wrong one is 
 | a user-confirmed business rule | profile §5 when it describes the product's flows, else memory | flows are product topology |
 | a real escape / a scenario the analysis nearly missed | profile §7 known failures | becomes the next agent's warning |
 
-## Profile write-back gate (mandatory)
+## Profile write-back gate (opt-in)
 
-Before the final report is delivered, choose one of these four and **state it in the report**:
+A profile is a **cache for long-lived structural knowledge** on products that will be analysed again. It is not a required artifact of every run. A one-off analysis owes no profile; an empty profile created from guesses is worse than none. State one line in the report:
 
-1. **Profile found, still accurate** → `profile: unchanged — 0 new facts`. Any gap goes to §8; say how many.
-2. **Profile found, incomplete or stale** → edit in place: replace the wrong row, delete the retired flow. List changed rows. Never append a second contradicting row.
-3. **No profile** → create it from `references/impact-profile-template.md` at the Step 0d location (default: a **git-ignored** local dir, e.g. `.workbuddy/impact-profile.md`; ancestor common parent for a multi-repo product), containing **only** what this run verified. Everything unverified goes to §8 as a written question. **Privacy gate before this write:** `setup-gate.md` §0d-privacy — check-ignore the target, confirm repo visibility, sanitize paths/usernames. A profile committed to a public repo (or merged into a tag-reachable history) is a privacy incident that a later removal does not undo.
-4. **You cannot write files** → emit a paste-ready block in the reply, fenced and labeled `PROFILE-UPDATE → <target path>`, containing the exact sections/rows to add. This is a hard requirement — skipping it means the next agent starts from zero.
+- `profile: found @ <path> — unchanged` (or `updated`, listing changed rows);
+- `profile: absent — write-back skipped (no durable topology need)`;
+- `profile: write-back offered — <path>` when verified new facts were offered but not written.
+
+Write back **only** when at least one applies:
+
+1. the user asks to record or maintain the profile;
+2. this run verified a durable topology fact that changes a later agent's answer (product boundary, entry point, dispatch mechanism, generated-code dir, domain vocabulary) **and** the product is expected to be analysed again;
+3. an existing profile was read and is stale — fix it in place rather than leaving a contradictory row.
+
+**One profile per product.** Use Step 0d discovery order in `setup-gate.md`. If more than one `impact-profile.md` exists in the workspace / ancestor chain, list them and ask which is canonical before writing; do not silently maintain two. Observed failure mode: two agent-chat profiles (`.data/` and `.workbuddy/memory/`) diverged on cross-run reuse and `run_id` semantics, so a later agent could cite either version. An existing stale profile still gets fixed in place without asking, because leaving a known-wrong row is worse than correcting it.
+
+When a write is due, use `references/impact-profile-template.md` at the Step 0d location (default: a **git-ignored** local dir, e.g. `.workbuddy/impact-profile.md`; ancestor common parent for a multi-repo product) and include **only** verified facts; unverified items go to §8 as written questions. **Privacy gate before write:** `setup-gate.md` §0d-privacy — check-ignore the target, confirm repo visibility, sanitize paths/usernames. A profile committed to a public repo (or merged into a tag-reachable history) is a privacy incident that a later removal does not undo.
 
 Rules that keep a profile worth reading:
 
-- **Fix, don't fork.** A changed entry point replaces its row; a retired flow is deleted.
-- **No `file:line`, no risk verdicts, no PR-specific facts** — those are memory material or nothing.
+- **Exactly three sections** — (1) product membership and boundary, (2) stable topology and vocabulary, (3) known failures with a `verified:` date. See `references/impact-profile-template.md`. No delivery-status ledger, no `file:line`, no current-code verdicts, no open-unknowns ledger, no copied chronology. A profile is a map, not a journal.
+- **Prune before citing.** Check referenced paths still exist, check for contradictions between rows and between profiles, re-verify known failures older than 30 days, and ask which profile is canonical if more than one exists. Report `profile: pruned — <rows>` when changed.
+- **Fix, don't fork.** A changed entry point replaces its row; a retired flow is deleted. Never append a second contradicting row.
 - **Only verified facts.** A profile written from guesses is worse than none.
-- **The growth surface is §7 (known failures) + §8 (open unknowns).** Each real escape and each gap is one line richer. That is how the skill improves — not by growing SKILL.md.
+- **If you cannot write files and a write is due**, emit a paste-ready block labeled `PROFILE-UPDATE → <target path>` with the exact rows. If no write is due, no block is needed.
 
 ## Memory (volatile conclusions)
 
