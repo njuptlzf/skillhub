@@ -59,6 +59,7 @@ Drift is checked mechanically, not from memory: `scripts/check_tool_drift.py` co
 | File | Read when | Mandatory? |
 |---|---|---|
 | `references/setup-gate.md` | **Every run, before the first MCP query** — MCP entry-point discovery, HEAD-based freshness check, multi-project scan, cross-branch worktree, impact-profile discovery, profile privacy policy (§0d-privacy) | Yes |
+| `references/tool-resolution.md` | When a tool is not directly callable, ToolSearch returns nothing, or the entry point is unclear — deferred tool vs outage | On any resolution failure |
 | `references/analysis-rules.md` | Before any structural query or report — MCP-over-grep rule, cross-skill override, locator discipline, protection coverage, handoff promise verification | Yes |
 | `references/workflows.md` | After gates pass — Workflow 1 impact / 2 rename / 3 flow trace / 4 residual sweep | Pick one |
 | `references/persistence.md` | Before the final report — profile state line, opt-in write-back gate + memory rules | Yes |

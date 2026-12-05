@@ -17,6 +17,10 @@ Ask the user to choose:
 
 Default to **B** when unclear. Mode C skips symptom intake and enters `reference/inspection-mode.md` after collection.
 
+## First move when a kubeconfig exists
+
+Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, offline bundles, or screenshots. It is read-only, covers every node the same way, and needs no shell on the host. Load `reference/node-log-channel.md` for commands and limits. Empty `dmesg` is not "no kernel errors"; `journal/` is binary and needs a host shell.
+
 ## Hard rules
 
 - User answers are **hints**, not evidence. Verify against collected bundles; never ask the user to classify the root cause.
@@ -26,6 +30,10 @@ Default to **B** when unclear. Mode C skips symptom intake and enters `reference
 - Pod status ≠ service status: validate controller `spec.replicas` vs `status.readyReplicas` before accepting a reported Pod as evidence.
 - Middleware-first for business failures: when all Pods are Running but a business operation fails, trace the call chain and check Redis → DB → MQ → ZK before infrastructure.
 - Inspection mode produces a health report, not a root-cause analysis.
+- `RuntimeReady=true` is liveness only, not configuration correctness. `SandboxChanged` is a symptom requiring upstream analysis.
+- Stale Pods (`ContainerStatusUnknown` / `Evicted`, high AGE after a node restart) are GC lag, not active failures; classify and dismiss them explicitly.
+- Separate generic Kubernetes facts from installer-specific behavior.
+- If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: timeout-bounded, output under `$OUTDIR/dynamic/`, mode A executes directly, mode B delivers one-shot. Details: `reference/important-rules.md` §16.
 
 ## Phase skeleton (diagnosis A/B)
 
@@ -39,7 +47,7 @@ Default to **B** when unclear. Mode C skips symptom intake and enters `reference
 7. Fix recommendation by blast radius
 8. Postmortem (timeline, evidence, layered root cause, missed signals, fix, **prevention measures**) → `reference/postmortem-template.md`
 
-**Fast path**: when a kubeconfig exists, start with the kubelet `/logs/` channel (`reference/node-log-channel.md`) — it is read-only, covers all nodes, and needs no host shell. If one horizontal sweep plus one diff establishes a concrete cause with a locator and the fix is local/low-blast-radius, go to Phase 7 without forcing Phases 3–6. Do not take the fast path for multi-node, cross-service, wide-blast-radius, or mode C cases.
+**Fast path**: after the `/logs/` sweep, if one horizontal diff establishes a concrete cause with a locator and the fix is local/low-blast-radius, go to Phase 7 without forcing Phases 3–6. Do not take the fast path for multi-node, cross-service, wide-blast-radius, or mode C cases — the log sweep still applies, but the analysis goes through the normal phases.
 
 ## Deep-load routing — only on trigger
 
@@ -59,4 +67,4 @@ Default to **B** when unclear. Mode C skips symptom intake and enters `reference
 - Evidence table built from normalized bundles / `/logs/` sweep.
 - Peer comparison and symptom validation recorded.
 - Hypothesis or health score is evidence-backed with locators.
-- Report includes fix or recommended actions; postmortem includes prevention measures where applicable.
+- Report includes fix or recommended actions; postmortem includes prevention measures.

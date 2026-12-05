@@ -33,6 +33,7 @@ Rules that keep a profile worth reading:
 - **Prune before citing.** Check referenced paths still exist, check for contradictions between rows and between profiles, re-verify known failures older than 30 days, and ask which profile is canonical if more than one exists. Report `profile: pruned — <rows>` when changed.
 - **Fix, don't fork.** A changed entry point replaces its row; a retired flow is deleted. Never append a second contradicting row.
 - **Only verified facts.** A profile written from guesses is worse than none.
+- **Verify the write itself.** After any write, read the file back and assert the exact new rows are present. A non-throwing `str.replace`, a changed mtime, or a successful script exit is not proof — an unmatched anchor silently returns the original string. Report `updated` only after readback.
 - **If you cannot write files and a write is due**, emit a paste-ready block labeled `PROFILE-UPDATE → <target path>` with the exact rows. If no write is due, no block is needed.
 
 ## Memory (volatile conclusions)
