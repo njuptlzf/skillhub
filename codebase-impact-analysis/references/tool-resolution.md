@@ -16,9 +16,10 @@ A tool that is not directly callable is **not** an absent tool. In this harness,
 2. **Resolve by exact name first**: `mcp__<server>__<tool>` from the capability index (e.g. `mcp__cbm-win__list_projects`, `mcp__cbm-win__index_status`, `mcp__cbm-win__search_graph`, `mcp__cbm-win__trace_path`, `mcp__cbm-win__get_code_snippet`, `mcp__cbm-win__search_code`).
 3. **Search by capability verbs with a broad top_k** when the exact name is unknown (`list projects`, `index status`, `trace path`, `call graph`, `symbol lookup`). Do not use one narrow phrase and treat zero hits as absence.
 4. **Load the schema via ToolSearch, then invoke** through the deferred executor.
-5. **First successful call must be a real operation on the target** — `list_projects` or `index_status`, not a health guess.
-6. **Only these are an outage**: timeout, refused connection, or an empty mounted tool list **after** schema resolution. A cache-dir lock or "active account daemon uses a different cache directory" is a configuration conflict; the index is still on disk.
-7. **If still unresolved**, state exactly which step failed (entry point, schema load, or invocation) and stop. Do not substitute grep/read for in-scope targets and label the result graph-backed.
+5. **A load request is unconfirmed until the first real call succeeds.** Discovery output listing a tool as a "next step candidate" is not proof the schema was pinned: some hosts cap the number of schemas they load per request and fail silently — and the discovery result itself warns "a match is not a loading guarantee". The symptom is the same "tool not registered / not available" as (1), which makes it easy to misread as absence. Recovery is keyed to the observed call failure, never to a fixed request size: re-query with a more precise capability phrase and a smaller result count, then retry the actual call; agents that bulk-load schemas never hit this and the rule simply never triggers for them. Only after a narrowly targeted retry still fails may the case be escalated per (6)/(7) — a failed load request alone is never an outage verdict.
+6. **First successful call must be a real operation on the target** — `list_projects` or `index_status`, not a health guess.
+7. **Only these are an outage**: timeout, refused connection, or an empty mounted tool list **after** schema resolution. A cache-dir lock or "active account daemon uses a different cache directory" is a configuration conflict; the index is still on disk.
+8. **If still unresolved**, state exactly which step failed (entry point, schema load, or invocation) and stop. Do not substitute grep/read for in-scope targets and label the result graph-backed.
 
 ## Instance selection
 
