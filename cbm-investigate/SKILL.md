@@ -28,6 +28,7 @@ Before F3, if the graph shows a wide or cross-service blast radius, or the fix w
 
 ## Entry selection
 
+- **Documentation / status question** (which to-do is still undecided, what a design record says now, is this feature actually done) → **not a code question: do not open with the graph.** `Read` the authoritative doc first (`docs/fork/TASKS.md` here); the graph only locates the file. Quoting a graph snippet as present text is the failure this branch prevents — evidence rules: `codebase-impact-analysis` → `references/analysis-rules.md` §Stale-index targets rule 3.
 - **Bug report** → F1 → F2 if needed → F3.
 - **Impact analysis finds a real defect** → ask the user; if confirmed, skip F1, apply the scope gate, go to F3 (F2 if no failing test exists).
 - **Design discussion** → analysis only; no fix unless the user asks.
