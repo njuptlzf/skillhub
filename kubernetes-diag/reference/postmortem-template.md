@@ -1,7 +1,5 @@
 # Postmortem Template
 
-> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
-
 Use this template after completing the diagnostic workflow.
 
 ## Title

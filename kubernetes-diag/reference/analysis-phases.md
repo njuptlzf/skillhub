@@ -1,7 +1,5 @@
 ## Phase 2: Horizontal Runtime Diff
 
-> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
-
 Always compare failing node against healthy peers.
 
 Mandatory diff fields: kubelet cgroupDriver, effective SystemdCgroup, containerd version, runc version, cgroup filesystem, CRI endpoint, CNI config paths.

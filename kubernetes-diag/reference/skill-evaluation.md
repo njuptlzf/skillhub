@@ -115,7 +115,15 @@ _(filled in only when a rule above fires)_
 
 ## Frozen files (until a rule above fires)
 
-Do not delete or rewrite these on impression; edit only after a decision rule fires and the result is recorded below:
+The freeze is declared **here only** — the frozen documents themselves and `SKILL.md` carry no in-file
+freeze markers, so the frozen text stays byte-identical to baseline commit `98d5b3d`. Verify with:
+
+```
+git diff 98d5b3d -- kubernetes-diag/reference/{phase0-intake,analysis-phases,analysis-playbook,symptom-validation,business-call-chain,postmortem-template,intake-questions}.md
+```
+
+An empty diff means the freeze held. Do not delete or rewrite these on impression; edit only after a
+decision rule above fires and the result is recorded in the Decision record:
 
 - `phase0-intake.md`
 - `analysis-phases.md`

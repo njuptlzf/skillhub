@@ -1,7 +1,5 @@
 # Baseline Intake Questions
 
-> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
-
 Ask these before collecting any diagnostic data. Only ask objective, answerable facts. Never ask the user to classify the root cause or name the primary symptom.
 
 ## Ground rules (read this first)

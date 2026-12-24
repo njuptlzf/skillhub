@@ -1,7 +1,5 @@
 ### Step 1.4: User-reported symptom validation
 
-> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
-
 User-reported abnormal Pods or services are **hypotheses to verify**, not confirmed facts.
 
 Before accepting a user-reported Pod as evidence of service failure:

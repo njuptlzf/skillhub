@@ -1,7 +1,5 @@
 # Analysis Playbook
 
-> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
-
 Use this playbook to turn node diagnostic bundles into a root cause report. It is intentionally layered: classify first, prove with evidence, then recommend minimal repair.
 
 > **Non-exhaustive classification rule:**
