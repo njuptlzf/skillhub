@@ -67,6 +67,9 @@ Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, 
 | Mode C inspection | `reference/inspection-mode.md` |
 | Full rule list before finalizing a report | `reference/important-rules.md` |
 | Other per-topic knowledge | `reference/intake-questions.md`, `collector-selection.md`, `component-specific-checks.md`, `diagnostic-file-map.md`, `business-call-chain.md`, `industry-baseline.md`, `inspection-baseline.md`, `inspection-report-template.md`, `examples/redis-silent-failure.md` |
+| Maintaining / trimming this skill (evaluation, deleting phase docs) | `reference/skill-evaluation.md` |
+
+> **Freeze**: the phase/step documents (`phase0-intake.md`, `analysis-phases.md`, `analysis-playbook.md`, `symptom-validation.md`, `business-call-chain.md`, `postmortem-template.md`) and `intake-questions.md` are **frozen** until a decision rule in `reference/skill-evaluation.md` fires. Do not delete or rewrite them based on impression.
 
 ## Completion criteria
 

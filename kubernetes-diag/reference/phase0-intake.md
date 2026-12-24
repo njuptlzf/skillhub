@@ -1,5 +1,7 @@
 ## Phase 0: Intake and Collection Plan
 
+> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
+
 ### Step 0.1: Mode and access gate
 
 Ask the user to choose the working mode:

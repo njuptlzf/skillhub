@@ -1,5 +1,7 @@
 # Business Call Chain and Component Dependency Analysis
 
+> **Status: frozen** until the evaluation gate in `skill-evaluation.md` fires — do not delete or rewrite based on impression.
+
 When a business-level symptom is reported (login failure, API returning null, page timeout), do NOT immediately jump to node-level diagnosis. Trace the request boundary first.
 
 ## Step 1: Trace the request boundary
