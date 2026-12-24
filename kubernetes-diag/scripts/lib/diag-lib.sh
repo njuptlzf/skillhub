@@ -112,6 +112,46 @@ host_pid_of_container() {
 # first_nonempty <values...> — prints the first non-empty argument.
 first_nonempty() { local v; for v in "$@"; do [ -n "$v" ] && { printf '%s' "$v"; return 0; }; done; }
 
+# cni_plugin_tokens — candidate CNI plugin identity tokens read from FACTS in /etc/cni/net.d
+# ("type" and "name" fields of *.conf / *.conflist). Generic meta/IPAM plugin types (bridge,
+# portmap, host-local, ...) are excluded because they do not identify a node-level CNI agent.
+cni_plugin_tokens() {
+    local dir="${CNI_CONF_DIR:-/etc/cni/net.d}" f
+    for f in "$dir"/*.conf "$dir"/*.conflist; do
+        [ -r "$f" ] || continue
+        grep -oE '"(type|name)"[[:space:]]*:[[:space:]]*"[^"]+"' "$f" 2>/dev/null | sed -E 's/.*:[[:space:]]*"([^"]+)"/\1/' || true
+    done | tr 'A-Z' 'a-z' | sort -u | awk '
+        length($0) < 4 { next }
+        $0 ~ /^cni[0-9]+$/{ next }
+        $0 ~ /^(bridge|loopback|host-local|portmap|bandwidth|firewall|tuning|vlan|macvlan|ipvlan|ptp|sbr|static|sample|noop)$/{ next }
+        { print }
+    '
+}
+
+# cni_match_regex — lowercase ERE derived from configured plugin tokens plus the generic string
+# "cni" (catches multus/cni-plugin containers even when their conflist type is a meta-plugin).
+cni_match_regex() {
+    local tokens
+    tokens="$(cni_plugin_tokens | paste -sd'|' - 2>/dev/null)"
+    if [ -n "$tokens" ]; then printf 'cni|%s\n' "$tokens"; else printf 'cni\n'; fi
+}
+
+# cni_container_ids — container IDs from `crictl ps -a` (ALL containers, whatever their name) whose
+# image, container name or pod name matches cni_match_regex. Prints one "CID label" row per line.
+cni_container_ids() {
+    command -v crictl >/dev/null 2>&1 || return 0
+    local re
+    re="$(cni_match_regex)"
+    crictl ps -a 2>/dev/null | awk -v re="$re" '
+        NR == 1 { next }
+        NF > 1 {
+            id = $1
+            rest = tolower(substr($0, length(id) + 1))
+            if (rest ~ re) print id " " substr($0, length(id) + 2, 180)
+        }
+    ' | awk '!seen[$1]++'
+}
+
 # split_first_url <url-list> — first URL from a comma/space separated list, trimmed.
 split_first_url() { printf '%s' "$1" | tr ', ' '\n\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | head -1; }
 
@@ -136,4 +176,5 @@ detect_deployment() {
 
 # Export functions so run()'s timeout-bounded child bash can call them (both by name and in $(...)).
 export -f run timeout_wrap pids_of_exe cmdline_args proc_env flag_value env_value etcd_cfg api_flag \
-    host_pid_of_container first_nonempty split_first_url is_loopback_url detect_container_runtime detect_deployment
+    host_pid_of_container first_nonempty split_first_url is_loopback_url detect_container_runtime detect_deployment \
+    cni_plugin_tokens cni_match_regex cni_container_ids

@@ -40,6 +40,7 @@ Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, 
 - Separate generic Kubernetes facts from installer-specific behavior.
 - Collectors follow the **three-layer rule** (`reference/collector-selection.md`): built in = primitives + fact discoverers (`scripts/lib/diag-lib.sh`, baseline modules); never built in = environment-specific *answers* (ports, paths, layouts, product/customer logic). Capture fully or derive from processes — never whitelists. Kubernetes has many installation methods; a module that assumes one is an optional increment, not the baseline.
 - If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: source `scripts/lib/diag-lib.sh` for primitives/discoverers, write only the problem-specific logic, output under `$OUTDIR/dynamic/`, and execute it once before delivery. Details: `reference/important-rules.md` §16.
+- Analysis hints ("What to look for" / "Typical signs" lists) and `*-grep` files are **non-exhaustive navigation aids**, never whitelists or negative evidence. Read and search the full captures (`01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`); absence of error lines never proves health. Details: `reference/important-rules.md` §20.
 
 ## Phase skeleton (diagnosis A/B)
 

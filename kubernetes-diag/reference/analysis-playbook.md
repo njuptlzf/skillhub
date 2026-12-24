@@ -2,6 +2,10 @@
 
 Use this playbook to turn node diagnostic bundles into a root cause report. It is intentionally layered: classify first, prove with evidence, then recommend minimal repair.
 
+> **Non-exhaustive classification rule:**
+> - `Typical signs`, `Primary files`, and Layer 3 `Default interpretation` are **starting hypotheses, not exhaustive definitions**. A fault that matches none of the classes below is common — classify it from full-bundle evidence instead of forcing it into the nearest box.
+> - Always ground analysis in **full captures** (`01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`). `*-grep.log` / `*-grep.txt` indexes only help locate lines; keyword absence is never negative evidence, and "no errors logged" never proves a component is healthy (`examples/redis-silent-failure.md`).
+
 ## Layer 1: Fault Classification
 
 Classify the incident before naming a root cause.
@@ -37,7 +41,7 @@ Primary files:
 
 ### C. kubelet/containerd sandbox state corruption
 
-Typical signs:
+Typical signs (non-exhaustive — other kubelet/containerd log lines in the full files are equally valid):
 
 - `SandboxChanged`.
 - `No ready sandbox`.
@@ -46,23 +50,23 @@ Typical signs:
 
 Primary files:
 
-- `01c-kubelet-grep.log`
-- `03b-containerd-grep.log`
+- `01-kubelet.log` (full capture; `01c-kubelet-grep.log` is an optional navigation index)
+- `03-containerd.log` (full capture; `03b-containerd-grep.log` is an optional navigation index)
 - `05-crictl-restart-pattern.txt`
 - `17-crictl-ps-a.txt`
 
 ### D. CNI / PodCIDR mismatch
 
-Typical signs:
+Typical signs (non-exhaustive — read errors from whichever CNI plugin is configured in `24c-cni-state.txt`):
 
 - `failed to set bridge addr`.
 - `cni0 already has an IP address different from ...`.
-- `/run/flannel/subnet.env` missing.
+- `/run/flannel/subnet.env` missing (flannel deployments only — other CNIs use different subnet/config mechanisms).
 - `cni0` address does not match Node PodCIDR.
 
 Primary files:
 
-- `01c-kubelet-grep.log`
+- `01-kubelet.log` (search full log for CNI/network/volume plugin errors; `01c-kubelet-grep.log` is an optional index)
 - `20-cni-containers.log`
 - `24c-cni-state.txt`
 - kubectl node description from healthy peer if local apiserver is down.
@@ -95,7 +99,7 @@ Typical signs:
 Primary files:
 
 - `06-vmstat.txt`
-- `11b-dmesg-grep.txt`
+- `11-dmesg.txt` (full kernel ring buffer; `11b-dmesg-grep.txt` is an optional navigation index)
 - `12-free.txt`
 - `13-df.txt`
 - `14-iostat.txt`
@@ -188,7 +192,7 @@ No OS/kernel root cause without concrete kernel/resource/time evidence.
 
 ## Layer 3: Default Decisions
 
-Use these defaults unless evidence contradicts them.
+Use these defaults as starting hypotheses unless evidence contradicts them. A symptom not listed in this table still requires evidence-driven analysis, and an empty grep result never rules a row out.
 
 | Symptom | Default interpretation | Next evidence |
 |---|---|---|

@@ -2,6 +2,8 @@
 
 Use this file to calibrate diagnosis against Kubernetes official behavior and common production practice.
 
+The signal strings, components, and comparison fields below are calibration baselines, **not exhaustive whitelists**. Always derive additional failure signals and peer-diff fields from the actual logs, configuration, and topology of the cluster at hand.
+
 ## Cgroup driver consistency
 
 Official Kubernetes guidance states that when kubelet uses the `systemd` cgroup driver, the container runtime must also use `systemd` as its cgroup driver.

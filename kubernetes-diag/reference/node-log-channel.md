@@ -26,7 +26,7 @@ done
 - Requires RBAC `nodes/log` (cluster-admin has it). `Forbidden` and "empty file" are different conclusions — distinguish them.
 - Always bound with `timeout` and redirect `2>/dev/null` (kubectl warnings otherwise pollute stdout).
 
-**Grep recipes that pay off:**
+**Grep recipes that pay off (non-exhaustive starting points — run them on already-pulled full logs, never as a substitute for scanning the full files when symptoms remain unexplained):**
 
 ```bash
 # kubelet volume lifecycle — decisive trail for ContainerCreating / mount issues
@@ -42,7 +42,6 @@ grep -Ein "nfs|Stale|not responding|hung task|blocked for more than|I/O error|oo
 **Interpretation rules:**
 
 - A volume mount unit that only ever shows `Deactivated successfully` and **no create/start attempt** proves kubelet never reached `mount(2)` — the fault is above the mount layer (volume tracking, attach/mount bookkeeping, unique-volume-name collision), **not** the storage backend. Never read `context deadline exceeded` as "NFS/CSI is slow".
-- Absence of `mount.nfs` / `not responding` / `Stale file handle` while other Pods mount the same PV fine is negative evidence against a storage-server fault. Confirm with a live read inside a Pod on the same node before concluding (`kubectl exec ... -- timeout 3 ls <mountPath>`, `stat -f` → `Type: nfs`).
+- Absence of `mount.nfs` / `not responding` / `Stale file handle` in the grepped window while other Pods mount the same PV fine is **weak supporting evidence only, never proof by itself** (NFS errors can be logged in different wording or sit outside the time window). Confirm with a full-log scan around the failure window and a live read inside a Pod on the same node before ruling out a storage-server fault (`kubectl exec ... -- timeout 3 ls <mountPath>`, `stat -f` → `Type: nfs`).
 - A changed PID in `kubelet[<pid>]` is a kubelet restart. Correlate it with the failure window to prove or disprove "a restart will fix it" — a failure that survives the restart is not transient.
 - `/logs/pods/` lists per-pod container log files; prefer `kubectl logs` for container output and reserve this endpoint for **node-level** evidence.
-

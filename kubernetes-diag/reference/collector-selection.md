@@ -12,7 +12,7 @@ Translate deployment type, runtime, symptoms, and user hints into which collecto
 
 Test for any built-in piece: *would it run unchanged in the next, different environment?* Yes → layer 1/2. No → generate it.
 
-Collector design constraint (layers 1–2): **full capture or fact discovery, never whitelists.** Do not `grep` for a port list, a Service CIDR, or a set of "conventional" paths — enumerate everything small (listening sockets, nat table, processes) and derive everything else (etcd data-dir from `--data-dir`/`ETCD_DATA_DIR`, kubelet config path from its cmdline). Kubernetes can be installed many ways (kubeadm, k3s, rke2, kubespray, managed, custom binaries), and etcd may be local, in a dedicated node pool, or a remote cluster; ports, storage paths and TLS material are all configurable.
+Collector design constraint (layers 1–2): **full capture or fact discovery, never whitelists.** Do not `grep` for a port list, a Service CIDR, or a set of "conventional" paths — enumerate everything small (listening sockets, nat table, processes) and derive everything else (etcd data-dir from `--data-dir`/`ETCD_DATA_DIR`, kubelet config path from its cmdline). Keyword grep files such as `01c-kubelet-grep.log` or `journal-grep.log` are permitted only as **optional navigation indexes generated alongside full captures** (`01-kubelet.log`, `journal.log`) — they never filter what is captured, and their non-match never proves absence of a fault. Kubernetes can be installed many ways (kubeadm, k3s, rke2, kubespray, managed, custom binaries), and etcd may be local, in a dedicated node pool, or a remote cluster; ports, storage paths and TLS material are all configurable.
 
 ## Rules
 
@@ -27,7 +27,7 @@ Collector design constraint (layers 1–2): **full capture or fact discovery, ne
 
 | Module | Collects |
 |---|---|
-| `diag-core.sh` | runtime summary (versions, cgroup fs, kubelet config path derived from its cmdline), kubelet logs/status, host baseline (cpu/mem/disk/`/var/lib` ranked by size/dmesg/time sync/net drops/cron/timers/package history), CNI state (whatever is in `/etc/cni/net.d` + CNI processes), full service-proxy state (all listening ports, ipvs, full nat table), kube-proxy and CNI container logs |
+| `diag-core.sh` | runtime summary (versions, cgroup fs, kubelet config path derived from its cmdline, full unfiltered `crictl info`), kubelet full logs + grep index/status, host baseline (cpu/mem/disk/`/var/lib` ranked by size/dmesg/time sync/net drops/cron/timers/package history), CNI state (`/etc/cni/net.d` + plugin tokens derived from it + non-init network namespaces), full service-proxy state (all listening ports, ipvs, full nat table), kube-proxy and fact-discovered CNI container logs |
 | `diag-etcd.sh` | deployment-agnostic etcd discovery: local etcd process (flags → `ETCD_*` env) → local apiserver `--etcd-servers` (+ TLS flags) → none. Loopback endpoint = local (crictl fallback); non-loopback = **REMOTE etcd cluster** (read-only probe, labelled). `member list / health / status` with derived TLS; effective data-dir size; `/var/lib` ranked as context only |
 
 ## Optional increments — run only when detected (never replace the baseline)
@@ -37,7 +37,7 @@ These add installer-conventional paths and logs on top of the baseline. They enc
 | Module | Run when |
 |---|---|
 | `diag-containerd.sh` | runtime detected as containerd (or unknown) |
-| `diag-docker.sh` | runtime detected as docker, or `cri-docker` present |
+| `diag-docker.sh` | runtime detected as docker, or `cri-dockerd` present |
 | `diag-kubeadm-controlplane.sh` | `/etc/kubernetes/manifests` or `kubelet.conf` present (kubeadm-style) |
 | `diag-k3s.sh` | k3s detected |
 

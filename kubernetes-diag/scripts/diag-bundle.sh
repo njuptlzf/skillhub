@@ -84,8 +84,8 @@ if [ "$INSPECT_ALL" = "1" ]; then
                 kubectl get nodes -o wide --request-timeout=15s 2>&1
                 echo ""; echo "### command: kubectl get pods -A"; echo "---"
                 kubectl get pods -A --request-timeout=15s 2>&1
-                echo ""; echo "### command: kubectl get events -A --sort-by=.lastTimestamp"; echo "---"
-                kubectl get events -A --sort-by=.lastTimestamp --request-timeout=15s 2>&1 | tail -200
+                echo ""; echo "### command: kubectl get events -A --sort-by=.lastTimestamp (full event window, untruncated)"; echo "---"
+                kubectl get events -A --sort-by=.lastTimestamp --request-timeout=15s 2>&1
             } > "$OUTDIR/26-kubectl-cluster-inventory.txt" || true
         fi
     fi
