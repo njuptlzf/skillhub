@@ -14,6 +14,21 @@ Default to **B** when unclear. Do not assume customer environment access.
 
 For mode C, skip Step 0.2/0.3 symptom intake and go directly to Step 0.4 collector selection with full module set. After collection, enter Phase I (Inspection) instead of Phase 1.
 
+### Step 0.1b: Local vs remote access gate
+
+Before generating any collector, answer one question: **can a script run locally on a cluster master node (local), or is the cluster reachable only remotely through the Kubernetes API — kubectl / proxy (remote)?** This is independent of cloud vendor and of how the channel is obtained (SSH, console, tunnel).
+
+| Access | Channel | Collectible |
+|---|---|---|
+| Local | shell on a master node | full module set: host collectors (journald, systemd, crictl, `containerd config dump`, host filesystem) + everything below |
+| Remote | kubectl via API/proxy, from any ops machine | API objects, logs, events; node facts via `kubectl get nodes -o json` (`status.nodeInfo`: kernel, kubelet, runtime versions); pod-internal views via `kubectl exec` (`df -T` of container mounts, best-effort — may be blocked); kubelet `/logs/` endpoint when authorized |
+
+Rules:
+
+- **Remote emits only API-reachable commands.** Host-shell commands (systemctl, journalctl, host `df`, `uname`) do not run remotely — never mix them into a remote script; take node facts from the API instead.
+- **Delivery skin is orthogonal to local/remote.** It follows the ops machine (bash on Linux, PowerShell/`.cmd` on Windows, or a paste-able command list), not the access decision.
+- **Remote blind spots are evidence gaps, not health signals.** The host plane (journald, systemd timers, host cron, host processes, host filesystem) is invisible remotely; `kubectl exec` may add a second gap. State gaps explicitly in the report; if the hypothesis needs host facts, request local/master access with the concrete reason, rather than interpreting absence as healthy.
+
 ### Step 0.2: Baseline facts
 
 Use [intake-questions.md](reference/intake-questions.md).
@@ -40,6 +55,20 @@ Rules:
 - Treat all user-supplemented information as clues only.
 - Do not use user descriptions as root cause without bundle verification.
 - Allow the user to describe what they observed; do not require correct Kubernetes terminology.
+
+### Step 0.3b: Zero-info topology discovery (principle, not a checklist)
+
+When the customer can provide no topology information, enumerate the observable planes BEFORE forming any architecture hypothesis:
+
+1. **API plane** — CRDs + instances, CronJobs, events, ownerReferences chains. Covers ONLY components that transit the Kubernetes API. Absence here proves nothing.
+2. **Node plane** (local access only) — `systemctl list-timers`, `/etc/cron*`, `crictl ps`, `journalctl`. Host-level triggers (e.g. a mysqldump/etcdctl/rsync job, an external backup agent) are completely invisible to the API plane.
+3. **Prior plane** — ask once whether a postmortem / replay document of a similar failure exists (another customer, internal wiki, previous incident). Treat it as priors for targeted collection, never as confirmed topology.
+
+Rules:
+
+- This is a menu of observation surfaces, not a model. Extend it from evidence.
+- Never encode a specific trigger chain (e.g. "backup = CR → operator → client → object store") into analysis steps. Real chains may mix pod and non-pod components, use non-S3 destinations, or be triggered entirely off-API. Hypothesize the chain per case and verify each hop with a locator.
+
 
 ### Step 0.4: Collector selection
 

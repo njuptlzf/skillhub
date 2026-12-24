@@ -17,62 +17,38 @@ Do NOT trigger these checks just because the component might exist. The default 
 When a component meets trigger conditions, use the generic resource scripts:
 
 ```bash
-bash diag-k8s-resource.sh <type> <namespace?> <pattern>
+bash diag-k8s-resource.sh <type> <pattern> [namespace]
 bash diag-systemd-service.sh <pattern>
 ```
 
-These scripts accept fuzzy patterns and do NOT require exact names or namespaces.
+These scripts accept fuzzy patterns and do NOT require exact names or namespaces. `pattern` is the
+SECOND argument and `namespace` the optional THIRD — omit `namespace` to search all namespaces.
 
 ## Example triggers
 
 ### User says "haproxy pod problems"
 
 ```bash
-bash diag-k8s-resource.sh pod "" haproxy
+bash diag-k8s-resource.sh pod haproxy
 bash diag-systemd-service.sh haproxy
 ```
 
-The empty `""` for namespace means "search all namespaces".
-
-### User says "kapp-web frontend errors"
-
-```bash
-bash diag-k8s-resource.sh deployment "" kapp-web
-```
+Omitting the third argument searches all namespaces.
 
 ### User says "metallb speaker not working"
 
 ```bash
-bash diag-k8s-resource.sh daemonset metallb-system speaker
-bash diag-k8s-resource.sh pod metallb-system speaker
+bash diag-k8s-resource.sh daemonset speaker metallb-system
+bash diag-k8s-resource.sh pod speaker metallb-system
 ```
 
 ### User says "CoreDNS not resolving"
 
 ```bash
-bash diag-k8s-resource.sh deployment kube-system coredns
-bash diag-k8s-resource.sh service kube-system kube-dns
+bash diag-k8s-resource.sh deployment coredns kube-system
+bash diag-k8s-resource.sh service kube-dns kube-system
 ```
 
-## Project-specific note
+## Installer-specific components
 
-For kapp/kURL-style deployments with local haproxy:
-
-This installer design uses a local haproxy Pod or systemd service on `127.0.0.1:6444` as the apiserver entrypoint.
-
-Trigger the haproxy check only when:
-
-- User mentions haproxy, 6444, or the kapp installer.
-- Collected evidence shows haproxy processes, Pods, or 6444 listener.
-- kube-proxy logs show `localhost:6444 connect refused`.
-
-When triggered:
-
-```bash
-bash diag-k8s-resource.sh pod "" haproxy
-bash diag-systemd-service.sh haproxy
-```
-
-The analyzer should verify `ss -tlnp | grep 6444` and `curl -k https://127.0.0.1:6444/readyz`.
-
-Do NOT present haproxy 6444 as a universal Kubernetes requirement. Always mark it as kapp-installer-specific in reports.
+Some installers add non-standard components (a local apiserver entrypoint proxy, an installer-specific CNI, a bundled load balancer). Their topology is installer knowledge, not Kubernetes knowledge — it does not belong in this skill. When evidence points to such a component (unknown listener on a non-standard port, an installer-named Pod), load the installer's own skill/docs for the design facts; use the generic scripts above only to collect. In reports, always label these findings as installer-specific.

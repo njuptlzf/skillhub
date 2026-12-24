@@ -142,20 +142,7 @@ Interpretation:
 - `10.96.0.1:443` timeout from a Pod usually means service proxy path, apiserver endpoint, or local network proxying is broken.
 - kube-proxy must reach apiserver to watch Services and Endpoints.
 
-## Project-specific control-plane entrypoint
-
-Some installer designs use local haproxy on `127.0.0.1:6444` as the apiserver entrypoint for local components.
-
-This is not universal Kubernetes behavior.
-
-For kapp/kURL-style environments where this is documented as required, verify:
-
-```bash
-ss -tlnp | grep 6444
-curl -k --max-time 3 https://127.0.0.1:6444/readyz
-```
-
-If kube-proxy logs show `https://localhost:6444` connection refused, missing haproxy is a direct control-plane entrypoint failure for that deployment design.
+Installer-specific entrypoints (e.g. a local proxy on a non-standard port) are not part of this baseline; see the installer's own documentation.
 
 ## Cold-start versus warm-state baseline
 

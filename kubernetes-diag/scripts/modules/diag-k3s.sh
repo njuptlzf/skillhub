@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
-# diag-k3s.sh — k3s collector
+# diag-k3s.sh — OPTIONAL INCREMENTAL collector: runs only when k3s is detected. k3s is ONE way of
+# installing Kubernetes; these paths are k3s's own conventions and apply to nothing else.
 set -uo pipefail
-OUTDIR="${1:?usage: $0 <outdir> <since> <until>}"
-SINCE="${2:-8 hours ago}"
-UNTIL="${3:-now}"
+OUTDIR="${1:?usage: $0 <outdir> [since] [until]}"
+SINCE="${2:-${SINCE:-8 hours ago}}"
+UNTIL="${3:-${UNTIL:-now}}"
+export OUTDIR SINCE UNTIL
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"; . "$LIB_DIR/diag-lib.sh"
 mkdir -p "$OUTDIR"
-
-run() {
-    local desc="$1"; local fname="$2"; shift 2
-    echo "[k3s] $desc"
-    { echo "### $*"; echo "### $(date -Iseconds)"; echo "---"; eval "$@" 2>&1; } > "$OUTDIR/$fname" || true
-}
 
 run "k3s version" "28-k3s-version.txt" "k3s --version 2>/dev/null; k3s check-config 2>/dev/null || true"
 run "k3s service status" "28b-k3s-status.txt" "systemctl status k3s -l --no-pager 2>/dev/null || true"

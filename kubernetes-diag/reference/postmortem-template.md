@@ -61,7 +61,7 @@ Use a layered root cause structure.
 [kubelet/containerd/CNI/control-plane dependency behavior]
 
 ### Lower-layer trigger
-[reboot, cold start, service proxy, haproxy, stale CNI state]
+[reboot, cold start, service proxy, stale CNI state]
 ```
 
 ## Evidence Chain
@@ -97,7 +97,7 @@ Examples:
 - CNI error was real but not the full root cause.
 - `RuntimeReady=true` hid runtime config drift.
 - `SystemdCgroup=false` was present in early data but not horizontally diffed.
-- haproxy 6444 is installer-specific, not generic Kubernetes.
+- An installer-specific component (non-standard entrypoint, bundled proxy) was mistaken for a generic Kubernetes requirement.
 
 ## Fix
 
@@ -122,7 +122,7 @@ Include process and tooling changes.
 - Add runtime config horizontal diff to diagnostic scripts.
 - Pin or validate containerd/runc versions.
 - Verify effective `SystemdCgroup`, not only config file text.
-- Add installer-specific haproxy 6444 check when applicable.
+- Add installer-specific entrypoint checks when applicable (per the installer's docs).
 ```
 
 ## Reusable Lessons
@@ -151,7 +151,7 @@ customer installed/upgraded containerd
   -> reboot triggers cold recreation of all runtime state
   -> kubelet repeatedly StopContainer/StopPodSandbox
   -> etcd/apiserver/flannel/kube-proxy appear unstable
-  -> installer-specific haproxy 6444 omission amplifies service-network failure
+  -> installer-specific control-plane entrypoint omission amplifies service-network failure
 ```
 
 Do not use this chain blindly. Replace any unmatched step with the actual evidence.

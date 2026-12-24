@@ -12,25 +12,27 @@ usage() {
 
 PATTERN="${1:-}"
 OUTDIR="${2:-/tmp/kubernetes-diag}"
-SINCE="${3:-8 hours ago}"
-UNTIL="${4:-now}"
+SINCE="${3:-${SINCE:-8 hours ago}}"
+UNTIL="${4:-${UNTIL:-now}}"
+export OUTDIR SINCE UNTIL
 
 [ -z "$PATTERN" ] && usage
 
 TS=$(date +%Y%m%d-%H%M%S)
 SERVICEDIR="$OUTDIR/systemd-services"
 mkdir -p "$SERVICEDIR"
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"; . "$LIB_DIR/diag-lib.sh"
 
-run() {
-    local desc="$1"; local fname="$2"; shift 2
-    echo "[systemd] $desc"
-    { echo "### $*"; echo "### $(date -Iseconds)"; echo "---"; eval "$@" 2>&1; } || true
+# Collect one unit into its own directory (run() writes under $OUTDIR, so switch per item).
+run_into() {
+    local dir="$1" desc="$2" fname="$3"; shift 3
+    ( OUTDIR="$dir" run "$desc" "$fname" "$@" )
 }
 
 echo "[systemd] finding services matching '${PATTERN}'"
 
 # List all systemd services matching pattern
-MATCHED_UNITS=$(systemctl list-units --type=service --all --no-pager 2>/dev/null | grep -i "$PATTERN" | awk '{print $1}' || true)
+MATCHED_UNITS=$(systemctl list-units --type=service --all --no-pager --no-legend 2>/dev/null | grep -i -- "$PATTERN" | awk '{ for (i=1; i<=NF; i++) if ($i ~ /\.service$/) { print $i; break } }' || true)
 
 if [ -z "$MATCHED_UNITS" ]; then
     echo "[systemd] no services matching '${PATTERN}'"
@@ -47,16 +49,16 @@ collect_one() {
 
     echo "[systemd] collecting: $unit"
 
-    run "$unit status" "$unit_dir/status.txt" "systemctl status '$unit' -l --no-pager"
-    run "$unit show" "$unit_dir/show.txt" "systemctl show '$unit'"
-    run "$unit journal" "$unit_dir/journal.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager"
-    run "$unit journal grep" "$unit_dir/journal-grep.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE 'error|fail|timeout|killed|restart|stop'"
+    run_into "$unit_dir" "$unit status" "status.txt" "systemctl status '$unit' -l --no-pager"
+    run_into "$unit_dir" "$unit show" "show.txt" "systemctl show '$unit'"
+    run_into "$unit_dir" "$unit journal" "journal.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager"
+    run_into "$unit_dir" "$unit journal grep" "journal-grep.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE 'error|fail|timeout|killed|restart|stop'"
 
     # Try to get the binary path and version
     local exec_path
     exec_path=$(systemctl show "$unit" -p ExecStart 2>/dev/null | sed 's/^ExecStart={ path=//;s/;.*//;s/ .*//' 2>/dev/null || true)
     if [ -n "$exec_path" ] && [ -x "$exec_path" ]; then
-        run "$unit binary version" "$unit_dir/version.txt" "$exec_path --version 2>&1 || true"
+        run_into "$unit_dir" "$unit binary version" "version.txt" "$exec_path --version 2>&1 || true"
     fi
 }
 

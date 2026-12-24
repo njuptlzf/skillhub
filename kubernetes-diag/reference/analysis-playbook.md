@@ -63,8 +63,8 @@ Typical signs:
 Primary files:
 
 - `01c-kubelet-grep.log`
-- `20-flannel-container.log`
-- `24c-cni-flannel-state.txt`
+- `20-cni-containers.log`
+- `24c-cni-state.txt`
 - kubectl node description from healthy peer if local apiserver is down.
 
 ### E. Service proxy / kube-proxy failure
@@ -196,7 +196,7 @@ Use these defaults unless evidence contradicts them.
 | `SandboxChanged` | kubelet decided sandbox changed | kubelet PLEG logs, containerd StopPodSandbox |
 | etcd `received signal` | externally stopped | kubelet/containerd stop events |
 | `cni0 already has an IP address different from` | local CNI state mismatch | PodCIDR, cni0/flannel.1, CNI config |
-| `/run/flannel/subnet.env` missing | flannel not initialized or cannot reach apiserver | flannel log, apiserver reachability |
+| `/run/flannel/subnet.env` missing (flannel only) | flannel not initialized or cannot reach apiserver | flannel log, apiserver reachability |
 | ClusterIP timeout | kube-proxy/service proxy issue or backend down | kube-proxy log, IPVS/iptables, endpoints |
 | all unrelated containers restart | node/runtime/kubelet issue | crictl attempts, kubelet/containerd logs |
 | single non-Running Pod, replicas satisfied | stale/orphan Pod, not a service failure | controller replicas, Pod AGE, node reboot history |

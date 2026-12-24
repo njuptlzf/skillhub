@@ -8,7 +8,7 @@ usage() {
     echo "  pattern:       fuzzy name match (e.g. 'haproxy', 'coredns')"
     echo "  namespace:     optional, search all namespaces if omitted or empty"
     echo ""
-    echo "output: $OUTDIR/k8s-resources/<type>-<ns>-<name>/"
+    echo "output: ${OUTDIR:-/tmp/kubernetes-diag}/k8s-resources/<type>_<ns>_<name>/"
     exit 1
 }
 
@@ -23,21 +23,26 @@ OUTDIR="${OUTDIR:-/tmp/kubernetes-diag}"
 TS=$(date +%Y%m%d-%H%M%S)
 RESDIR="$OUTDIR/k8s-resources"
 mkdir -p "$RESDIR"
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"; . "$LIB_DIR/diag-lib.sh"
 
-run() {
-    local desc="$1"; local fname="$2"; shift 2
-    echo "[k8s-resource] $desc"
-    { echo "### $*"; echo "### $(date -Iseconds)"; echo "---"; eval "$@" 2>&1; } || true
+# Collect one resource into its own directory (run() writes under $OUTDIR, so switch per item).
+run_into() {
+    local dir="$1" desc="$2" fname="$3"; shift 3
+    ( OUTDIR="$dir" run "$desc" "$fname" "$@" )
 }
 
 # Find matching resources
 find_resources() {
     local type="$1"; local pattern="$2"; local ns="$3"
-    if [ -n "$ns" ] && [ "$ns" != "" ]; then
-        kubectl get "$type" -n "$ns" -o name 2>/dev/null | grep -i "$pattern" || true
-    else
-        kubectl get "$type" -A -o name 2>/dev/null | grep -i "$pattern" || true
+    local scope=(-A)
+    if [ -n "$ns" ]; then
+        scope=(-n "$ns")
     fi
+    # Always emit <type>/<namespace>/<name>: plain '-o name' drops the namespace even with -A,
+    # which otherwise makes every cross-namespace match get queried in 'default'.
+    timeout_wrap 20 kubectl get "$type" "${scope[@]}" --request-timeout=10s \
+        -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}' 2>/dev/null \
+        | sed "s#^#$type/#" | grep -i -- "$pattern" || true
 }
 
 echo "[k8s-resource] finding ${RESOURCE_TYPE} matching '${PATTERN}' (namespace=${NAMESPACE:-all})"
@@ -53,7 +58,7 @@ echo "[k8s-resource] matched:"
 echo "$MATCHES"
 
 collect_one() {
-    local full_name="$1"  # e.g. pod/kube-system/haproxy-jdsc-prod-k8s-01 or pod/haproxy-xxx
+    local full_name="$1"  # e.g. pod/kube-system/coredns-7d4b8c8d9-abcde or pod/haproxy-xyz
     local item_dir="$RESDIR/$(echo "$full_name" | tr '/' '_' | tr ':' '_')"
     mkdir -p "$item_dir"
 
@@ -76,23 +81,23 @@ collect_one() {
     echo "  type=$k_type ns=$k_ns name=$k_name"
 
     # Resource yaml and describe
-    run "$k_name yaml" "$item_dir/${k_type}.yaml" "kubectl get $k_type -n '$k_ns' '$k_name' -o yaml --request-timeout=10s"
-    run "$k_name describe" "$item_dir/${k_type}-describe.txt" "kubectl describe $k_type -n '$k_ns' '$k_name' --request-timeout=10s"
+    run_into "$item_dir" "$k_name yaml" "${k_type}.yaml" "kubectl get $k_type -n '$k_ns' '$k_name' -o yaml --request-timeout=10s"
+    run_into "$item_dir" "$k_name describe" "${k_type}-describe.txt" "kubectl describe $k_type -n '$k_ns' '$k_name' --request-timeout=10s"
 
     # Namespace events
-    run "$k_ns events" "$item_dir/events-$k_ns.txt" "kubectl get events -n '$k_ns' --sort-by=.lastTimestamp --request-timeout=10s"
+    run_into "$item_dir" "$k_ns events" "events-$k_ns.txt" "kubectl get events -n '$k_ns' --sort-by=.lastTimestamp --request-timeout=10s"
 
     # Owner topology: walk up the ownerReferences chain
     local owner_kind="" owner_name=""
-    owner_kind=$(kubectl get "$k_type" -n "$k_ns" "$k_name" -o jsonpath='{.metadata.ownerReferences[0].kind}' 2>/dev/null || true)
-    owner_name=$(kubectl get "$k_type" -n "$k_ns" "$k_name" -o jsonpath='{.metadata.ownerReferences[0].name}' 2>/dev/null || true)
+    owner_kind=$(timeout_wrap 15 kubectl get "$k_type" -n "$k_ns" "$k_name" --request-timeout=10s -o jsonpath='{.metadata.ownerReferences[0].kind}' 2>/dev/null || true)
+    owner_name=$(timeout_wrap 15 kubectl get "$k_type" -n "$k_ns" "$k_name" --request-timeout=10s -o jsonpath='{.metadata.ownerReferences[0].name}' 2>/dev/null || true)
 
     if [ -n "$owner_kind" ] && [ -n "$owner_name" ]; then
         local lk="${owner_kind,,}"  # lowercase: deployment, replicaset, daemonset, statefulset, job
         echo "  owner: $owner_kind/$owner_name"
-        run "owner $owner_kind/$owner_name yaml" "$item_dir/owner-${owner_kind}-${owner_name}.yaml" \
+        run_into "$item_dir" "owner $owner_kind/$owner_name yaml" "owner-${owner_kind}-${owner_name}.yaml" \
             "kubectl get $lk -n '$k_ns' '$owner_name' -o yaml --request-timeout=10s"
-        run "owner $owner_kind/$owner_name describe" "$item_dir/owner-${owner_kind}-${owner_name}-describe.txt" \
+        run_into "$item_dir" "owner $owner_kind/$owner_name describe" "owner-${owner_kind}-${owner_name}-describe.txt" \
             "kubectl describe $lk -n '$k_ns' '$owner_name' --request-timeout=10s"
     else
         echo "  no ownerReferences (static Pod or standalone resource)"
@@ -101,20 +106,20 @@ collect_one() {
     # Service: match via pod labels if it's a Pod
     if [ "$k_type" = "pod" ] || [ "$k_type" = "pods" ]; then
         local pod_labels
-        pod_labels=$(kubectl get pod -n "$k_ns" "$k_name" -o jsonpath='{.metadata.labels}' 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(','.join(f'{k}={v}' for k,v in d.items()))" 2>/dev/null || true)
+        pod_labels=$(timeout_wrap 15 kubectl get pod -n "$k_ns" "$k_name" --request-timeout=10s -o jsonpath='{.metadata.labels}' 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(','.join(f'{k}={v}' for k,v in d.items()))" 2>/dev/null || true)
         if [ -n "$pod_labels" ]; then
             echo "  searching services matching labels: $pod_labels"
             local svc_match
-            svc_match=$(kubectl get svc -A --selector="$pod_labels" -o name 2>/dev/null || true)
+            svc_match=$(timeout_wrap 15 kubectl get svc -A --selector="$pod_labels" --request-timeout=10s -o jsonpath='{range .items[*]}service/{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
             if [ -n "$svc_match" ]; then
                 echo "[k8s-resource] found related services: $svc_match"
                 for svc_full in $svc_match; do
                     local svc_ns svc_name
                     svc_ns=$(echo "$svc_full" | cut -d'/' -f2)
                     svc_name=$(echo "$svc_full" | cut -d'/' -f3)
-                    run "related svc $svc_name yaml" "$item_dir/service-${svc_ns}-${svc_name}.yaml" \
+                    run_into "$item_dir" "related svc $svc_name yaml" "service-${svc_ns}-${svc_name}.yaml" \
                         "kubectl get svc -n '$svc_ns' '$svc_name' -o yaml --request-timeout=10s"
-                    run "related svc $svc_name describe" "$item_dir/service-${svc_ns}-${svc_name}-describe.txt" \
+                    run_into "$item_dir" "related svc $svc_name describe" "service-${svc_ns}-${svc_name}-describe.txt" \
                         "kubectl describe svc -n '$svc_ns' '$svc_name' --request-timeout=10s"
                 done
             fi
@@ -124,12 +129,12 @@ collect_one() {
     # Container logs for pods
     if [ "$k_type" = "pod" ] || [ "$k_type" = "pods" ]; then
         local container_names
-        container_names=$(kubectl get pod -n "$k_ns" "$k_name" -o jsonpath='{.spec.containers[*].name}' 2>/dev/null || true)
+        container_names=$(timeout_wrap 15 kubectl get pod -n "$k_ns" "$k_name" --request-timeout=10s -o jsonpath='{.spec.containers[*].name}' 2>/dev/null || true)
         local logs_dir="$item_dir/container-logs"
         mkdir -p "$logs_dir"
         for c in $container_names; do
-            run "container $c logs" "$logs_dir/${c}.log" "kubectl logs -n '$k_ns' '$k_name' -c '$c' --tail=5000 --request-timeout=10s 2>/dev/null || true"
-            run "container $c previous logs" "$logs_dir/${c}-previous.log" "kubectl logs -n '$k_ns' '$k_name' -c '$c' --previous --tail=5000 --request-timeout=10s 2>/dev/null || true"
+            run_into "$logs_dir" "container $c logs" "${c}.log" "kubectl logs -n '$k_ns' '$k_name' -c '$c' --tail=5000 --request-timeout=10s 2>/dev/null || true"
+            run_into "$logs_dir" "container $c previous logs" "${c}-previous.log" "kubectl logs -n '$k_ns' '$k_name' -c '$c' --previous --tail=5000 --request-timeout=10s 2>/dev/null || true"
         done
     fi
 }
