@@ -1,11 +1,5 @@
 # Skill evaluation protocol (eval-driven maintenance)
 
-Status: **registered 2026-12-24, not yet run.** First decision gate after 3 cases.
-
-Amended 2026-12-24 **before any case was run** (pre-data amendment, after review): Rule 1 now distinguishes
-"full skill has no gain" from H1 and uses a second round; added the 3-case fragility guard; replay leakage rule;
-same-model / true-disable requirement for condition B; blind scoring; Rule 4 recorded as "no evidence" not H1.
-
 This skill has never been evaluated against a no-skill baseline. Per the gstack principle a skill is a
  perishable asset: keep it only while measured benefit exceeds its cost (context tokens, time, misdirection).
 This file pre-registers the method so that the keep/trim/delete decision is made on data, not impressions.
