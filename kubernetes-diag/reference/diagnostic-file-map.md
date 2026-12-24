@@ -29,7 +29,7 @@ Compare failing node against healthy peers. A single differing runtime field on 
 
 ## 01-kubelet.log (full capture — primary evidence) / 01c-kubelet-grep.log (navigation index only)
 
-`01-kubelet.log` is the complete kubelet journal for the window. `01c-kubelet-grep.log` is a keyword/context filter of it for quick scanning: use it to jump to candidates, then read surrounding context in `01-kubelet.log`. Do not conclude a failure is absent because it is absent from `01c`.
+`01-kubelet.log` is the complete kubelet journal for the window. `01c-kubelet-grep.log` is a semantic severity/signal filter (`error|warn|fail|timeout|...`, `-C2` context) of it for quick scanning: use it to jump to candidates, then read surrounding context in `01-kubelet.log`. Like every severity filter, it misses silent anomalies that emit no severity words — do not conclude a failure is absent because it is absent from `01c`.
 
 ### What to look for
 - `SandboxChanged`

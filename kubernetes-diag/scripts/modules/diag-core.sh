@@ -16,7 +16,7 @@ run "runtime summary (versions, cgroup fs, effective runtime; nothing assumed)" 
 
 # ---- kubelet (merged from diag-kubelet.sh) ------------------------------------------------------
 run "kubelet logs" "01-kubelet.log" "journalctl -u kubelet --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager"
-run "kubelet grep" "01c-kubelet-grep.log" "journalctl -u kubelet --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE 'PLEG|SandboxChanged|RunPodSandbox|CreatePodSandbox|StopPodSandbox|No ready sandbox|Killing container|KillPod|cgroup|probe|BackOff|context deadline exceeded|rpc error|not healthy|NodeNotReady|failed to setup network'"
+run "kubelet grep index (semantic severity + signal filter with 2-line context; navigation aid only, full log in 01-kubelet.log)" "01c-kubelet-grep.log" "journalctl -u kubelet --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE -C2 --color=never 'error|warn|fail|fatal|panic|timeout|deadline|refused|reset by peer|unreachable|denied|evict|\boom\b|oom-kill|out of memory|killed|killpod|backoff|unhealthy|not ready|not responding|read-only|sandboxchanged|no ready sandbox|pleg|cgroup|x509|certificate|tls handshake|mountvolume|verifycontrollerattachedvolume|stale file handle' || true"
 run "kubelet status" "02-kubelet-status.txt" "systemctl status kubelet -l --no-pager; echo '--- NRestarts ---'; systemctl show kubelet -p NRestarts -p ActiveEnterTimestamp -p ActiveState"
 
 # ---- host baseline -----------------------------------------------------------------------------
@@ -31,7 +31,7 @@ run "vmstat 60s" "06-vmstat.txt" "vmstat 1 60"
 run "mpstat" "07-mpstat.txt" "mpstat -P ALL 1 10"
 run "iostat" "14-iostat.txt" "iostat -x 1 5"
 run "dmesg" "11-dmesg.txt" "dmesg -T"
-run "dmesg grep" "11b-dmesg-grep.txt" "dmesg -T | grep -iE 'oom|kill|soft lockup|hung task|nmi|throttl|rcu_sched|read-only|I/O error|panic'"
+run "dmesg grep index (semantic kernel fault filter with 2-line context; navigation aid only, full buffer in 11-dmesg.txt)" "11b-dmesg-grep.txt" "dmesg -T | grep -iE -C2 --color=never 'error|warn|fail|fault|panic|oops|bug:|call trace|hung|lockup|blocked for more than|oom|killed process|read-only|remount|i/o error|buffer i/o|ext4-fs error|corrupt|timeout|timed out|hardware reset|xid |edac|machine check|segfault|nf_conntrack: table full' || true"
 run "timedatectl" "15-timedatectl.txt" "timedatectl status"
 run "chrony tracking" "16-chronyc-tracking.txt" "chronyc tracking"
 run "chrony sources" "16b-chronyc-sources.txt" "chronyc sources -v"
