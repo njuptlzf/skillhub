@@ -120,12 +120,12 @@ Use it for environment inventory and to compare node versions.
 ### Interpretation
 Do not blame OS/kernel without these signals.
 
-## 12-free.txt / 13-df.txt / 13b-du-etcd-containerd.txt / 14-iostat.txt
+## 12-free.txt / 13-df.txt / 13b-du-var-lib.txt / 14-iostat.txt
 
 ### What to look for
 - memory pressure.
 - disk full.
-- etcd/containerd/kubelet/CNI data directory size.
+- the largest directories under `/var/lib` and `/var` (ranked; no deployment layout is assumed — etcd/containerd/kubelet/CNI paths differ by installer and are configurable). Confirm which process owns a large directory from `20b-etcd-topology.txt` (effective `--data-dir`) before attributing it.
 - disk latency and utilization.
 
 ### Interpretation
@@ -172,7 +172,13 @@ This is one of the most important files. Compare effective runtime config across
 ### Rule
 `RuntimeReady=true` only means the runtime responds. It does not mean runtime config matches kubelet or peer nodes.
 
-## 20-etcd-container.log
+## 20-etcd-container.log / 20b-etcd-topology.txt / etcd-member-list.txt / etcd-data-size.txt / etcd-ports.txt
+
+### Topology first (20b)
+`20b-etcd-topology.txt` is produced by discovery, not assumption, and works for any installation (kubeadm, k3s, rke2, kubespray, managed, external binaries):
+- local etcd processes (located by executable, not by path) with exe, cwd, cmdline, `ETCD_*` env, and the **effective** values for `--data-dir`, `--listen-client-urls`, TLS files (flag wins over env).
+- local apiserver processes and their `--etcd-servers` / `--etcd-cafile` / `--etcd-certfile` / `--etcd-keyfile` — this is how a **remote etcd cluster** is detected (no etcd process on this node, apiserver points elsewhere).
+- Read the `[mode: local|remote|none]` line in `etcd-member-list.txt` before interpreting anything else: a node with `mode: remote` legitimately has no etcd data dir locally; `mode: none` means neither etcd nor apiserver is visible here (worker node, or hidden pid namespace — state this as an evidence gap).
 
 ### What to look for
 - backend open/recover.
@@ -180,6 +186,8 @@ This is one of the most important files. Compare effective runtime config across
 - peer activity.
 - `ready to serve client requests`.
 - `received signal; shutting down`.
+- `etcd-member-list.txt`: member table, `is healthy`, leader/raft terms — produced with the discovered endpoint and TLS material; the header records the endpoint **source** (process / apiserver / fallback).
+- `etcd-data-size.txt`: the size of the **effective** data dir. If it says the dir is not visible from the host mount namespace (etcd in a container), the ranked `/var/lib` entries below it are other processes' data, not this etcd's.
 
 ### Interpretation
 If etcd reaches ready and then receives SIGTERM, etcd data is probably not the root cause. Trace kubelet/containerd stop events.
@@ -195,9 +203,11 @@ If etcd reaches ready and then receives SIGTERM, etcd data is probably not the r
 ### Interpretation
 If Service ClusterIP is unreachable, kube-proxy log is primary evidence.
 
-## 20d-flannel-container.log
+## 20-cni-containers.log
 
-### What to look for
+Logs of whichever CNI plugin containers exist on the node (flannel, calico, cilium, etc. are discovered by name; nothing is assumed present). Read `24c-cni-state.txt` first to see which plugin is actually configured.
+
+### What to look for (flannel example)
 - inClusterConfig access to apiserver.
 - PodCIDR / subnet manager errors.
 - `/run/flannel/subnet.env` creation.
@@ -225,27 +235,27 @@ If local apiserver is skipped on failing master but works from healthy master, c
 ### Interpretation
 Use to distinguish packet loss/NIC errors from kube-proxy/CNI configuration problems.
 
-## 24c-cni-flannel-state.txt
+## 24c-cni-state.txt
 
 ### What to look for
 - `/etc/cni/net.d` contents.
-- `/run/flannel/subnet.env`.
-- `cni0` and `flannel.1` addresses.
+- the CNI plugins that are actually configured (read from the conflist files) and the CNI-related processes running.
+- interface addresses (`cni0`/`flannel.1`/`cali*`/`cilium*` — whichever exist).
 
 ### Interpretation
-Compare node PodCIDR to `cni0` address. Mismatch is direct CNI state evidence.
+Compare node PodCIDR to the plugin's bridge address when one exists. Mismatch is direct CNI state evidence.
 
 ## 24d-service-proxy-state.txt
 
 ### What to look for
-- listening ports `2379/2380/2381/6443/6444`.
+- Full listening-port table (`ss -tlnp`): compare what is actually listening against what the kube-proxy logs try to reach; the apiserver entrypoint may be 6443, a local proxy, or an installer-specific port — never assume a fixed port list.
 - IPVS modules.
 - `kube-ipvs0`.
 - `/proc/net/ip_vs`.
-- `KUBE-*` iptables NAT rules.
+- Full `iptables-save -t nat`: the Service CIDR is whatever the cluster actually uses (read it from the rules), not a fixed `10.96.x`.
 
 ### Interpretation
-Use when Service ClusterIP such as `10.96.0.1:443` times out.
+Use when Service ClusterIP (e.g. the `kubernetes` Service) times out. A refused connection to a port that nothing listens on is direct evidence of a missing entrypoint component — identify the component by the port's owner, not by a preconceived list.
 
 ## 25-crontabs.txt / 25b-systemd-timers.txt / 25c-package-history.txt
 

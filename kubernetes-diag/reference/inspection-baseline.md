@@ -42,7 +42,7 @@ Source: `12-free.txt`, `13-df.txt`, `14-iostat.txt`, `06-vmstat.txt`.
 | WARNING | Disk 80-90%, or memory 85-95%, or IO wait 20-40%, or steal 5-15% |
 | CRITICAL | Disk > 90%, or memory > 95%, or IO wait > 40%, or steal > 15%, or filesystem readonly |
 
-Check these paths specifically: `/var/lib/etcd`, `/var/lib/containerd`, `/var/lib/kubelet`, `/var/lib/cni`, `/`.
+Check data directories from `13b-du-var-lib.txt`: it ranks `/var/lib/*` and `/var/*` by size, so no installer layout has to be assumed (kubeadm, k3s, rke2, kubespray, managed, and custom `--data-dir` deployments all differ). For etcd, cross-check the effective `--data-dir` in `20b-etcd-topology.txt`; if that file reports a remote etcd cluster, the data dir is not on this node.
 
 ### 4. Time Sync
 
@@ -68,7 +68,7 @@ Note: Apply the Pod Status ≠ Service Status Protocol. Stale Pods (ContainerSta
 
 ### 6. CNI / Service Network Integrity
 
-Source: `24c-cni-flannel-state.txt`, `24d-service-proxy-state.txt`, `20-kube-proxy-container.log`, `20-flannel-container.log`.
+Source: `24c-cni-state.txt`, `24d-service-proxy-state.txt`, `20-kube-proxy-container.log`, `20-cni-containers.log`.
 
 | Status | Condition |
 |--------|-----------|
@@ -78,7 +78,7 @@ Source: `24c-cni-flannel-state.txt`, `24d-service-proxy-state.txt`, `20-kube-pro
 
 ### 7. etcd Cluster Health
 
-Source: `etcd-member-list.txt`, `etcd-ports.txt`, `etcd-data-size.txt`, `20-etcd-container.log`.
+Source: `20b-etcd-topology.txt` (read the `[mode: local|remote|none]` first), `etcd-member-list.txt`, `etcd-ports.txt`, `etcd-data-size.txt`, `20-etcd-container.log`.
 
 | Status | Condition |
 |--------|-----------|

@@ -38,7 +38,8 @@ Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, 
 - `RuntimeReady=true` is liveness only, not configuration correctness. `SandboxChanged` is a symptom requiring upstream analysis.
 - Stale Pods (`ContainerStatusUnknown` / `Evicted`, high AGE after a node restart) are GC lag, not active failures; classify and dismiss them explicitly.
 - Separate generic Kubernetes facts from installer-specific behavior.
-- If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: timeout-bounded, output under `$OUTDIR/dynamic/`, mode A executes directly, mode B delivers one-shot. Details: `reference/important-rules.md` §16.
+- Collectors follow the **three-layer rule** (`reference/collector-selection.md`): built in = primitives + fact discoverers (`scripts/lib/diag-lib.sh`, baseline modules); never built in = environment-specific *answers* (ports, paths, layouts, product/customer logic). Capture fully or derive from processes — never whitelists. Kubernetes has many installation methods; a module that assumes one is an optional increment, not the baseline.
+- If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: source `scripts/lib/diag-lib.sh` for primitives/discoverers, write only the problem-specific logic, output under `$OUTDIR/dynamic/`, and execute it once before delivery. Details: `reference/important-rules.md` §16.
 
 ## Phase skeleton (diagnosis A/B)
 

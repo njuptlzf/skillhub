@@ -1,16 +1,13 @@
 #!/usr/bin/env bash
-# diag-docker.sh — docker/cri-docker runtime collector
+# diag-docker.sh — OPTIONAL INCREMENTAL collector: runs only when the container runtime is docker
+# (or cri-docker is present). Not a baseline.
 set -uo pipefail
-OUTDIR="${1:?usage: $0 <outdir> <since> <until>}"
-SINCE="${2:-8 hours ago}"
-UNTIL="${3:-now}"
+OUTDIR="${1:?usage: $0 <outdir> [since] [until]}"
+SINCE="${2:-${SINCE:-8 hours ago}}"
+UNTIL="${3:-${UNTIL:-now}}"
+export OUTDIR SINCE UNTIL
+LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"; . "$LIB_DIR/diag-lib.sh"
 mkdir -p "$OUTDIR"
-
-run() {
-    local desc="$1"; local fname="$2"; shift 2
-    echo "[docker] $desc"
-    { echo "### $*"; echo "### $(date -Iseconds)"; echo "---"; eval "$@" 2>&1; } > "$OUTDIR/$fname" || true
-}
 
 run "docker version" "26-docker-version.txt" "docker version 2>/dev/null || true"
 run "docker info" "26b-docker-info.txt" "docker info 2>/dev/null || true"
