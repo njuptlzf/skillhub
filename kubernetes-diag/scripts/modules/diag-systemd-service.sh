@@ -52,7 +52,7 @@ collect_one() {
     run_into "$unit_dir" "$unit status" "status.txt" "systemctl status '$unit' -l --no-pager"
     run_into "$unit_dir" "$unit show" "show.txt" "systemctl show '$unit'"
     run_into "$unit_dir" "$unit journal" "journal.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager"
-    run_into "$unit_dir" "$unit journal grep" "journal-grep.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE 'error|fail|timeout|killed|restart|stop'"
+    run_into "$unit_dir" "$unit journal grep index (severity + unit lifecycle, -C2; index only, full in journal.log)" "journal-grep.log" "journalctl -u '$unit' --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE -C2 --color=never 'error|warn|fail|fatal|timeout|timed out|deadline|exception|panic|oom|out of memory|killed|segfault|refused|reset|denied|unreachable|unhealthy|systemd\[[0-9]+\]: (stopping|stopped|starting|started)' || true"
 
     # Try to get the binary path and version
     local exec_path

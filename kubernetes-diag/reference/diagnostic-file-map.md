@@ -4,6 +4,11 @@ This reference maps diagnostic bundle output files to concrete analysis tasks. U
 
 Only generic Kubernetes files are listed here. Project-specific or installer-specific files are described in `component-specific-checks.md`.
 
+> **Non-exhaustive / full-capture-first rule:**
+> - Every `What to look for` list below is a set of **starting hints, not a whitelist of failure modes**. A symptom that matches none of the listed strings is normal — analyze it from the full logs and state, not from keyword absence.
+> - `01c-kubelet-grep.log`, `03b-containerd-grep.log`, `11b-dmesg-grep.txt`, and `journal-grep.log` (from `diag-systemd-service.sh`) are **navigation indexes over full captures**, not primary evidence and not filters on what gets collected. Always confirm against and fall back to the full files: `01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`.
+> - **Absence of `error` / `fail` lines does not prove health.** Silent failures (for example Redis returning null data while logging nothing — see `examples/redis-silent-failure.md`) leave error-greps completely empty. When logs are quiet but users report a fault, trace dependencies and run targeted read-only probes (`important-rules.md` §16, `business-call-chain.md`).
+
 ## 00-runtime-summary.txt
 
 ### What to look for
@@ -22,7 +27,9 @@ Compare failing node against healthy peers. A single differing runtime field on 
 - Different CRI endpoint path.
 - Different CNI conf_dir/bin_dirs.
 
-## 01-kubelet.log / 01c-kubelet-grep.log
+## 01-kubelet.log (full capture — primary evidence) / 01c-kubelet-grep.log (navigation index only)
+
+`01-kubelet.log` is the complete kubelet journal for the window. `01c-kubelet-grep.log` is a semantic severity/signal filter (`error|warn|fail|timeout|...`, `-C2` context) of it for quick scanning: use it to jump to candidates, then read surrounding context in `01-kubelet.log`. Like every severity filter, it misses silent anomalies that emit no severity words — do not conclude a failure is absent because it is absent from `01c`.
 
 ### What to look for
 - `SandboxChanged`
@@ -50,7 +57,7 @@ These logs show kubelet's decision. If kubelet says `KillPod: true` or `SandboxC
 ### Interpretation
 If kubelet itself restarts frequently, prioritize systemd/unit/resource issues. If kubelet is stable but Pods churn, prioritize runtime/sandbox/CNI state.
 
-## 03-containerd.log / 03b-containerd-grep.log
+## 03-containerd.log (full capture — primary evidence) / 03b-containerd-grep.log (navigation index only)
 
 ### What to look for
 - `StopContainer`
@@ -108,7 +115,9 @@ High steal or severe CPU starvation can explain timeouts, but not persistent `Sy
 ### Interpretation
 Use it for environment inventory and to compare node versions.
 
-## 11-dmesg.txt / 11b-dmesg-grep.txt
+## 11-dmesg.txt (full ring buffer — primary evidence) / 11b-dmesg-grep.txt (navigation index only)
+
+`dmesg -T` can also be restricted by kernel `dmesg_restrict` or ring-buffer wraparound; note those limits explicitly rather than concluding "no kernel errors" when `11-dmesg.txt` is empty.
 
 ### What to look for
 - OOM killer.
@@ -150,7 +159,9 @@ Large time jumps can break TLS, etcd elections, leases, and apiserver readiness.
 ### Interpretation
 Useful for resource pressure, not primary for config drift.
 
-## 19-crictl-info.txt
+## 19-crictl-info.txt / 19c-containerd-config-dump.txt
+
+`19-crictl-info.txt` is full `crictl info` (also embedded unfiltered at the bottom of `00-runtime-summary.txt` so non-containerd CRI runtimes have it too). `19c-containerd-config-dump.txt` is full effective `containerd config dump` (not truncated to a single field).
 
 ### What to look for
 - `RuntimeReady`, `NetworkReady`.
@@ -205,7 +216,7 @@ If Service ClusterIP is unreachable, kube-proxy log is primary evidence.
 
 ## 20-cni-containers.log
 
-Logs of whichever CNI plugin containers exist on the node (flannel, calico, cilium, etc. are discovered by name; nothing is assumed present). Read `24c-cni-state.txt` first to see which plugin is actually configured.
+Logs (`--tail=3000` per container, last 30s per container fetch) of CNI containers **discovered from facts**: candidate plugin tokens (`type`/`name`, minus generic meta-plugin names) are read from `/etc/cni/net.d/*.conf*` and matched (together with the generic string `cni`) against image/container/pod names in `crictl ps -a`. The exact regex and every matched container are printed in the file header. If a custom CNI container matches none of these tokens, find it in full `crictl ps -a` and read its logs directly — non-match here is not evidence CNI is absent. Read `24c-cni-state.txt` first to see which plugin is actually configured.
 
 ### What to look for (flannel example)
 - inClusterConfig access to apiserver.

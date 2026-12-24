@@ -11,9 +11,9 @@ LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)"; . "$LIB_DIR/diag
 mkdir -p "$OUTDIR"
 
 run "containerd logs" "03-containerd.log" "journalctl -u containerd --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager"
-run "containerd grep" "03b-containerd-grep.log" "journalctl -u containerd --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE 'StopContainer|StopPodSandbox|exit_status|signal terminated|shim disconnected|cgroup|error|timeout|deadline|oom|panic|failed'"
+run "containerd grep index (semantic severity + signal filter with 2-line context; navigation aid only, full log in 03-containerd.log)" "03b-containerd-grep.log" "journalctl -u containerd --since '${SINCE}' --until '${UNTIL}' -o short-iso --no-pager | grep -iE -C2 --color=never 'error|warn|fail|timeout|deadline|panic|fatal|exit_status|shim disconnected|oom|killed|signal terminated|cgroup|refused|reset|unhealthy|unavailable' || true"
 run "containerd status" "04-containerd-status.txt" "systemctl status containerd -l --no-pager; echo '--- NRestarts ---'; systemctl show containerd -p NRestarts -p ActiveEnterTimestamp -p ActiveState"
-run "containerd config dump (effective, SystemdCgroup context)" "19c-containerd-config-dump.txt" "containerd config dump 2>/dev/null | grep -i -A20 -B5 SystemdCgroup"
+run "containerd config dump (full effective config, unfiltered)" "19c-containerd-config-dump.txt" "containerd config dump 2>/dev/null"
 run "crictl info" "19-crictl-info.txt" "crictl info"
 run "crictl ps -a" "17-crictl-ps-a.txt" "crictl ps -a"
 run "crictl pods" "17b-crictl-pods.txt" "crictl pods"
