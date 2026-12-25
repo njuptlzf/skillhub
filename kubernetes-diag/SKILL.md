@@ -42,6 +42,18 @@ Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, 
 - If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: source `scripts/lib/diag-lib.sh` for primitives/discoverers, write only the problem-specific logic, output under `$OUTDIR/dynamic/`, and execute it once before delivery. Details: `reference/important-rules.md` §16.
 - Analysis hints ("What to look for" / "Typical signs" lists) and `*-grep` files are **non-exhaustive navigation aids**, never whitelists or negative evidence. Read and search the full captures (`01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`); absence of error lines never proves health. Details: `reference/important-rules.md` §20.
 
+## When this skill does not fit the symptom
+
+This file is a **floor, not a ceiling**. If the observed failure matches no rule, example, or checklist here, do not force it into an existing bucket:
+
+1. State the observation with its locator (command output, file, line). Do not name a cause yet.
+2. Enumerate candidate layers from the evidence, not from this file's taxonomy.
+3. Choose the cheapest **read-only** probe that discriminates between the top two candidates, and run it.
+4. Record what it ruled out; continue only while another probe can still change the conclusion.
+5. If the symptom is still unexplained, say so, list the missing data and how each item would discriminate, and ask — do not invent a category.
+
+**Evidence over documentation.** Collected evidence outranks any statement in this skill. If they conflict, the evidence wins; report the contradiction and, when reusable, record the gap (what the skill said, what the evidence showed) so the skill can be corrected after the case.
+
 ## Phase skeleton (diagnosis A/B)
 
 0. Intake + collector selection + normalize bundles → `reference/phase0-intake.md`
