@@ -102,5 +102,11 @@ tar -czf "$TARBALL" -C "$(dirname "$OUTDIR")" "$(basename "$OUTDIR")"
 echo ""
 echo "Diagnostic bundle ready: $TARBALL"
 ls -lh "$TARBALL"
+SIZE_MB=$(du -m "$TARBALL" 2>/dev/null | awk '{print $1}')
+if [ "${SIZE_MB:-0}" -gt 300 ]; then
+    echo ""
+    echo "WARNING: bundle is ${SIZE_MB} MB. Send it through a secure transfer path;"
+    echo "         for a narrow question a shorter log window (first argument) is usually enough."
+fi
 echo ""
 echo "Send this file for analysis."

@@ -25,6 +25,10 @@
 SINCE="${SINCE:-8 hours ago}"
 UNTIL="${UNTIL:-now}"
 
+# Keep collection at a low scheduler priority so a busy node stays responsive.
+DIAG_NICE=""
+command -v nice >/dev/null 2>&1 && DIAG_NICE="nice -n 10"
+
 # run <description> <output-file-name> <command...>
 # Executes the command with stdout+stderr captured to "$OUTDIR/<name>", bounded by a timeout,
 # and records the exact command and timestamp in the file header so an offline analyst can audit it.
@@ -41,9 +45,9 @@ run() {
         echo "### $(date -Iseconds)"
         echo "---"
         if command -v timeout >/dev/null 2>&1; then
-            printf '%s\n' "$cmd" | timeout --kill-after=5 "$tsec" bash || rc=$?
+            printf '%s\n' "$cmd" | $DIAG_NICE timeout --kill-after=5 "$tsec" bash || rc=$?
         else
-            printf '%s\n' "$cmd" | bash || rc=$?
+            printf '%s\n' "$cmd" | $DIAG_NICE bash || rc=$?
         fi
         if [ "$rc" -ne 0 ]; then
             echo "### [diag-lib] command exited with status $rc (124 = timed out after ${tsec}s)"

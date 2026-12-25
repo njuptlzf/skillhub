@@ -23,6 +23,35 @@ Collector design constraint (layers 1–2): **full capture or fact discovery, ne
 - **API-only vs host-shell access gates module choice**: with kubeconfig only, host-level modules cannot run — collect node facts via `kubectl get nodes -o json` and pod-internal views via `kubectl exec`, ask the customer to run the host collector bundle once (assisted), merge it, and state host-plane blind spots as evidence gaps. Never mix host-shell commands into an API-only script.
 - **Kubeconfig available → run the in-cluster channel first** (Step 0.7: `kubectl get --raw /api/v1/nodes/<node>/proxy/logs/{syslog,kern.log}`). It needs no host access, is read-only, and covers every node identically; only the module bundle (which needs a host shell) can add `/proc`, mount table, `crictl`, `containerd config dump`, and binary journald.
 
+## Collection budget — one wide bounded round
+
+In assisted/offline mode the expensive resource is the customer's time, not node I/O: a second request costs a day of latency and credibility. So collect **wide in dimensions, bounded in volume, once** instead of narrow-and-repeat. Breadth of static reads is cheap; the cost comes from repetition, unbounded output, and fan-out.
+
+**What "wide" means — collect every face the question class plausibly needs, in the same pass:**
+
+| Question class | First-round faces | Skip |
+|---|---|---|
+| Config provenance (where does this value come from) | defining artifact (Helm values/manifest, bootstrap Job args, ConfigMap/Secret, platform component config), then the workload's API objects | host journald, node dumps — they cannot contain platform-side defaults |
+| Node runtime fault | the full baseline bundle | — |
+| Business request failure | API objects + Service/EndpointSlice + app container logs; one node baseline only if the failure is node-local | unrelated nodes |
+| Capacity / inspection | inventory (nodes, pods `-A`, events `-A`, resource totals) | per-unit journals unless a symptom exists |
+
+**What "bounded" means — already enforced by the scripts, keep it that way:**
+
+- every command: `timeout` (default 120 s, `DIAG_TIMEOUT`) with `--kill-after=5`; run under `nice` so a busy node keeps priority
+- journald: always `--since/--until` (default window 8 h), never a full export; widen to 24 h once only when the fault is intermittent and older than the window — state why
+- container logs: `--tail=3000` (node) / `--tail=5000` (Pod)
+- kubectl: `--request-timeout=10s`; no `--watch`, no `get all -A` describe sweep
+- crictl: single snapshots (`info`, `ps -a`, `stats -a`), no polling loops
+- disk: `du` only on named directories at depth 1, never `du /`
+- etcd: read-only status probes; no snapshot, defrag, or compact
+
+**Sequencing across nodes:** one representative node first (master, or the node showing the symptom). Add peers **sequentially** only when the hypothesis needs horizontal comparison — never fan out N nodes at once.
+
+**The second round:** legitimate only when a named gap blocks the conclusion. Send one exact command with its rationale, not the bundle again. A bundle that returns with `### command exited with status 124` tells you which face timed out — widen that one command's budget deliberately, not the whole run.
+
+**Presenting it:** one read-only command, fixed runtime (a few minutes), tarball plus a manifest of every command with exit code and duration. That — not volume — is what reads as professional.
+
 ## Baseline — always run (assume nothing about the deployment)
 
 | Module | Collects |

@@ -33,6 +33,8 @@ Classify the question first. The class decides which evidence can answer it; the
 
 Configuration provenance questions stop at rung 1–2 and do not enter the Phase 0–8 skeleton.
 
+**Interactive vs assisted.** In a live session, climb the ladder one rung at a time — each answer decides the next. In assisted/offline mode the round trip costs customer time and trust: run **one bounded wide round** covering the question class's public faces (`reference/collector-selection.md` → Collection budget), and make a second request name the gap it fills.
+
 ## Step 0 — mode gate (diagnosis and inspection paths)
 
 Ask the user to choose:
