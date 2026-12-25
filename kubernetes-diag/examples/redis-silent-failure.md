@@ -84,8 +84,8 @@ redis-cli -h "$REDIS_HOST" -a "$REDIS_PASSWORD" CLIENT LIST
 
 ## Lessons learned
 
-1. **HTTP 200 + null payload is a red flag for middleware silent failure.** When an API returns 200 with null/empty data, the middleware (Redis, cache, DB) is the prime suspect.
+1. **HTTP 200 + null payload is a red flag for a silent dependency failure.** When an API returns 200 with null/empty data, check what the endpoint depends on (in this case Redis) instead of assuming the application logic is fine.
 2. **"No errors in logs" ≠ "healthy."** Redis running 333 days without any runtime log entries is itself suspicious — a healthy Redis should log periodic BGSAVE, client connections, or eviction events.
 3. **Don't anchor on the first plausible explanation.** The Druid `removeAbandoned` finding was valid but incomplete. Always ask: "Does this explanation account for ALL observed symptoms?"
 4. **Trace component dependencies before diving into infrastructure.** Before checking kubelet, CNI, or disk IO, trace what components the failing request depends on.
-5. **Middleware-first for business failures.** When all Pods are Running and healthy, the problem is overwhelmingly likely to be in a middleware component.
+5. **Trace the actual dependency chain before infrastructure.** In this case the culprit was a middleware component while all Pods were Running; that illustrates the method, not a rule that middleware always comes first.

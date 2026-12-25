@@ -98,15 +98,14 @@ When a business-level symptom is reported (login failure, API returning null, pa
 
 **2. Infer component dependencies from the failing request:**
 - For each failing request, ask the user: "What data does this endpoint read or write?"
-- Trace the likely request path: User → Frontend → Backend → (Cache / Database / Message Queue / Coordination Service).
+- Trace the request path the user describes. Typical layers (for example only, not a checklist): User → Frontend → Backend → cache / database / message queue / coordination service.
 - User answers are clues, not confirmed facts. Verify by checking the component's logs or state.
 
-**3. Middleware-first principle:**
-When all Pods are Running and healthy but a business operation fails, the problem is overwhelmingly likely in a middleware component. Check in priority order: cache (Redis, Memcached) → database → message queue → coordination service (ZK, etcd) → only then node/kubelet/CNI.
+**3. Follow the actual dependency chain, not a fixed component order:**
+When all Pods and Services look healthy but a business operation fails, verify controller readiness, then trace the failing request through the components that this deployment actually uses. Do not assume a standard middleware list or a priority order — the dependency graph differs per system. `examples/redis-silent-failure.md` is one case (a cache silently returning empty data) that illustrates the method, not a default sequence.
 
 **4. Generate targeted verification commands:**
 When existing logs are insufficient, generate read-only diagnostic commands specific to the inferred component and ask the user to run them. Commands must be tailored to the actual configuration and suspected failure mode, not generic templates.
 
 For detailed methodology, see [reference/business-call-chain.md](reference/business-call-chain.md).
 For a real-world case where this approach identified Redis as root cause, see [examples/redis-silent-failure.md](examples/redis-silent-failure.md).
-

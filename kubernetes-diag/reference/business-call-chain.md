@@ -42,19 +42,20 @@ User → Frontend (nginx, CDN)
 
 **The user's answers are clues, not confirmed facts.** Always verify by checking the suspected component's logs, connectivity, and state.
 
-## Step 3: Middleware-first principle
+## Step 3: Follow the actual dependency chain, not a fixed order
 
-When all application Pods are Running and healthy but a business operation fails, the problem is overwhelmingly likely in a middleware component — NOT in Kubernetes itself.
+When all application Pods are Running and healthy but a business operation fails, the fault is usually in a component the request depends on, not in Kubernetes itself — but which component, and in what order to check, depends on the deployment.
 
-**Why:** Infrastructure failures (node, kubelet, CNI) produce broad, visible symptoms: Pod restarts, NotReady status, network timeouts across many services. Middleware failures often produce **silent failures** — the application returns HTTP 200 with null/empty data, without throwing exceptions or writing ERROR logs. The middleware component itself may also have no error logs.
+**Why:** Infrastructure failures (node, kubelet, CNI) produce broad, visible symptoms: Pod restarts, NotReady status, network timeouts across many services. Dependency failures often produce **silent failures** — the application returns HTTP 200 with null/empty data, without throwing exceptions or writing ERROR logs. The failing component itself may also have no error logs.
 
-**Diagnostic priority order:**
+**How to order the checks:** derive the order from the failing request's own dependency graph (what data it reads or writes, which services back it), not from a canned list. The layers below are an illustration of component types, not a priority order:
 
 1. **Cache** (Redis, Memcached) — returns stale/null data, connection silently broken
 2. **Database** — connection pool exhaustion, slow queries, dead connections
 3. **Message Queue** (RabbitMQ, Kafka) — queue buildup, silent disconnection
 4. **Coordination Service** (ZK, etcd) — stale data, election issues
-5. **Only then:** node health, kubelet, CNI, OS
+
+Then node health, kubelet, CNI and OS — check these when the evidence points there or the dependency chain is exhausted.
 
 ## Step 4: Generate targeted verification commands
 
