@@ -30,6 +30,20 @@ INSPECT_ALL="${INSPECT_ALL:-0}"
 mkdir -p "$OUTDIR"
 . "$SCRIPT_DIR/lib/diag-lib.sh"
 
+# ---- preflight (non-fatal; recorded so an empty bundle explains itself) -----------------------
+{
+    echo "preflight $(date -Iseconds) host=$(hostname) uid=$(id -u)"
+    for c in journalctl crictl systemctl dmesg kubectl; do
+        printf '%-12s %s\n' "$c:" "$(command -v "$c" 2>/dev/null || echo MISSING)"
+    done
+    KCFG="${KUBECONFIG:-$HOME/.kube/config}"
+    echo "kubeconfig=$KCFG $( [ -r "$KCFG" ] && echo readable || echo NOT-READABLE )"
+    echo "kernel=$(uname -r) cgroup=$(stat -fc %T /sys/fs/cgroup 2>/dev/null)"
+} > "$OUTDIR/00-preflight.txt" 2>&1
+echo "=== Preflight ==="
+cat "$OUTDIR/00-preflight.txt"
+echo ""
+
 echo "=== K8s diagnostic bundle ==="
 echo "Node: $HOSTNAME_SHORT"
 echo "Window: $SINCE ~ $UNTIL"
@@ -95,6 +109,26 @@ fi
 echo ""
 echo "=== Collected files ==="
 ls -R "$OUTDIR" | head -200
+
+# ---- self-check: manifest + bundle-level validity gate ----------------------------------------
+[ -f "$OUTDIR/00-items.tsv" ] || : > "$OUTDIR/00-items.tsv"
+NONEMPTY=$(find "$OUTDIR" -type f -size +0c | wc -l | tr -d ' ')
+TOTAL=$(find "$OUTDIR" -type f | wc -l | tr -d ' ')
+{
+    echo "diag-bundle manifest | host=$(hostname) | $(date -Iseconds) | window: $SINCE ~ $UNTIL"
+    echo "files=$TOTAL nonempty=$NONEMPTY"
+    echo ""
+    printf '%-44s %-8s %-6s %-6s %s\n' file rc bytes secs description
+    awk -F'\t' '{printf "%-44s %-8s %-6s %-6s %s\n", $1, $2, $3, $4, $5}' "$OUTDIR/00-items.tsv"
+} > "$OUTDIR/00-manifest.txt"
+echo ""
+echo "=== COLLECTED: $NONEMPTY/$TOTAL non-empty files (see 00-manifest.txt) ==="
+if [ "$NONEMPTY" -eq 0 ]; then
+    echo "BUNDLE INVALID: every file is empty — the collector did not run."
+    echo "Send 00-preflight.txt instead; it names the cause (missing tool / not root / no permission)."
+    echo "Do NOT send this bundle."
+    exit 2
+fi
 
 echo ""
 echo "=== Packaging ==="

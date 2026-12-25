@@ -38,7 +38,8 @@ run() {
     [ -n "${OUTDIR:-}" ] || { echo "[diag-lib] OUTDIR not set; cannot write $fname" >&2; return 1; }
     mkdir -p "$OUTDIR"
     echo "[diag] $desc"
-    local tsec="${DIAG_TIMEOUT:-${DIAG_CMD_TIMEOUT:-120}}" cmd="$*" rc=0
+    local tsec="${DIAG_TIMEOUT:-${DIAG_CMD_TIMEOUT:-120}}" cmd="$*" rc=0 t0
+    t0=$(date +%s)
     export OUTDIR SINCE UNTIL
     {
         echo "### $cmd"
@@ -53,6 +54,9 @@ run() {
             echo "### [diag-lib] command exited with status $rc (124 = timed out after ${tsec}s)"
         fi
     } > "$OUTDIR/$fname"
+    local dur=$(( $(date +%s) - t0 )) bytes
+    bytes=$(wc -c < "$OUTDIR/$fname" 2>/dev/null | tr -d ' ')
+    printf '%s\t%s\t%s\t%s\t%s\n' "$fname" "$rc" "${bytes:-0}" "$dur" "$desc" >> "$OUTDIR/00-items.tsv"
     return 0
 }
 

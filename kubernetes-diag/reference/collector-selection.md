@@ -50,7 +50,7 @@ In assisted/offline mode the expensive resource is the customer's time, not node
 
 **The second round:** legitimate only when a named gap blocks the conclusion. Send one exact command with its rationale, not the bundle again. A bundle that returns with `### command exited with status 124` tells you which face timed out — widen that one command's budget deliberately, not the whole run.
 
-**Presenting it:** one read-only command, fixed runtime (a few minutes), tarball plus a manifest of every command with exit code and duration. That — not volume — is what reads as professional.
+**Presenting it:** one read-only command, fixed runtime (a few minutes), tarball plus `00-preflight.txt` (host/tool/kubeconfig probe), `00-manifest.txt` (per-item rc, bytes, duration) and a final `COLLECTED n/N` line. Item failure is a recorded gap — continue; zero usable content is `BUNDLE INVALID` (exit 2) and the operator sends the preflight, not the bundle. A bundle that cannot say whether it is valid is not a deliverable.
 
 ## Baseline — always run (assume nothing about the deployment)
 
