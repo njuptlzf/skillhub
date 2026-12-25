@@ -2,6 +2,8 @@
 
 Load this when the working path reaches the cluster through the Kubernetes API from this machine (kubectl), **before** the `/logs/` sweep in `node-log-channel.md`. Node-shell paths skip it. Resolve access to a working, authorized endpoint first; do not jump to SSH or offline bundles just because the kubeconfig looks broken.
 
+A working kubeconfig makes the **API plane** live. It does not make the **host plane** available: journald, systemd, `crictl`, `containerd config dump` and the host filesystem still need a shell on each node. The four access postures are defined in `phase0-intake.md` Step 0.1b.
+
 ## Step 1 — where the kubeconfig comes from
 
 Ask once, in this order:

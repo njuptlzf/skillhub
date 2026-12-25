@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diag
-version: 2.1.0
+version: 2.2.0
 display_name: Kubernetes 诊断与服务排查
 display_name_en: Kubernetes Infrastructure and Service Diagnostics
 description: Diagnose Kubernetes infrastructure and the services running on it, not only nodes. Two evidence paths. (1) Node and control plane — kubelet, containerd/CRI, CNI, kube-proxy, etcd, OS resources, kernel, time sync, multi-master recovery. (2) Service and business chain — when Pods and Services look healthy but requests fail, validate controller readiness, then trace the failing request along the actual dependency chain of that system; components and their order vary by deployment, and silent failures (successful responses with missing data) are one class to check. Collects read-only node bundles or analyzes offline bundles, and runs proactive health inspections. Use for NodeNotReady, SandboxChanged, CrashLoopBackOff, runtime or cgroup-driver drift, Service ClusterIP failures, node restart chains, login or API failures, 502/504, timeouts, service dependency errors, cluster inspection, patrol, 巡检, post-deploy verification, periodic health check, and postmortems.
@@ -16,8 +16,8 @@ Diagnose by collecting consistent node bundles, comparing nodes horizontally, th
 
 Ask the user to choose:
 
-- **A (Diagnosis - Live)**: agent can execute read-only commands on target nodes.
-- **B (Diagnosis - Offline)**: generate a one-shot bundle for the customer; analyze returned bundles.
+- **A (Diagnosis - Live)**: at least one live channel exists — a shell on target nodes, and/or a working kubeconfig. Kubeconfig-only is still live (API plane); host-plane evidence is then customer-assisted. Detail: `reference/phase0-intake.md` Step 0.1b.
+- **B (Diagnosis - Offline)**: no live channel. Generate a one-shot bundle for the customer; analyze returned bundles.
 - **C (Inspection)**: no active failure; proactive health inspection (巡检).
 
 Default to **B** when unclear. Mode C skips symptom intake and enters `reference/inspection-mode.md` after collection.

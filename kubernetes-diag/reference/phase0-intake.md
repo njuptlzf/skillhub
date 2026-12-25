@@ -5,8 +5,8 @@
 Ask the user to choose the working mode:
 
 ```text
-A. [Diagnosis - Live] Agent is inside the customer environment and can directly execute commands on target nodes.
-B. [Diagnosis - Offline] Agent is not inside the customer environment. Generate a one-shot script bundle for the customer to run, then analyze returned diagnostic bundles.
+A. [Diagnosis - Live] At least one live channel: a shell on target nodes, and/or a working kubeconfig. With kubeconfig only, the API plane is live and the host plane is customer-assisted (Step 0.1b).
+B. [Diagnosis - Offline] No live channel. Generate a one-shot script bundle for the customer to run, then analyze returned diagnostic bundles.
 C. [Inspection] No active failure. Perform a proactive health inspection (巡检) of the cluster.
 ```
 
@@ -14,20 +14,27 @@ Default to **B** when unclear. Do not assume customer environment access.
 
 For mode C, skip Step 0.2/0.3 symptom intake and go directly to Step 0.4 collector selection with full module set. After collection, enter Phase I (Inspection) instead of Phase 1.
 
-### Step 0.1b: Local vs remote access gate
+### Step 0.1b: Evidence access — API plane vs host plane
 
-Before generating any collector, answer one question: **can a script run locally on a cluster master node (local), or is the cluster reachable only remotely through the Kubernetes API — kubectl / proxy (remote)?** This is independent of cloud vendor and of how the channel is obtained (SSH, console, tunnel).
+Two independent questions decide what can be collected. Do not collapse them into "local vs remote".
 
-| Access | Channel | Collectible |
-|---|---|---|
-| Local | shell on a master node | full module set: host collectors (journald, systemd, crictl, `containerd config dump`, host filesystem) + everything below |
-| Remote | kubectl via API/proxy, from any ops machine | API objects, logs, events; node facts via `kubectl get nodes -o json` (`status.nodeInfo`: kernel, kubelet, runtime versions); pod-internal views via `kubectl exec` (`df -T` of container mounts, best-effort — may be blocked); kubelet `/logs/` endpoint when authorized |
+1. **API plane** — is a working kubeconfig available (directly, via proxy, or from a jump host)? If yes, the API is a **live** channel: objects, events, logs, pod views and the kubelet `/logs/` endpoint are queryable now, and follow-up queries are interactive. See `reference/kubeconfig-access.md`.
+2. **Host plane** — can a shell run on the nodes? Either the agent executes there, or the customer runs the collector on each node and returns the bundle.
+
+| Posture | API | Host | Live evidence | Gaps to state |
+|---|---|---|---|---|
+| Full live | yes | agent shell on nodes | API + full host collectors; host follow-up is interactive | only RBAC |
+| API live, host assisted | yes | customer runs the collector bundle | API plane live now; host plane arrives as a returned snapshot | host cron/journald/systemd invisible until the bundle returns; no interactive host follow-up |
+| Host live, no API | no | agent shell on a node | that node's host plane | multi-node host facts and all API objects are gaps |
+| Offline | no | customer runs the bundle | nothing until the bundle returns | every conclusion is a snapshot |
 
 Rules:
 
-- **Remote emits only API-reachable commands.** Host-shell commands (systemctl, journalctl, host `df`, `uname`) do not run remotely — never mix them into a remote script; take node facts from the API instead.
-- **Delivery skin is orthogonal to local/remote.** It follows the ops machine (bash on Linux, PowerShell/`.cmd` on Windows, or a paste-able command list), not the access decision.
-- **Remote blind spots are evidence gaps, not health signals.** The host plane (journald, systemd timers, host cron, host processes, host filesystem) is invisible remotely; `kubectl exec` may add a second gap. State gaps explicitly in the report; if the hypothesis needs host facts, request local/master access with the concrete reason, rather than interpreting absence as healthy.
+- **A kubeconfig is not "remote".** It is a live API channel — call it *API-live*. Offline means no live channel at all; the analysis then runs on returned bundles only.
+- **A kubeconfig does not reach the host plane.** Multi-node journald, systemd, `crictl`, `containerd config dump`, host filesystem and `/proc` still need a shell on each node — the agent's (full live) or the customer's (assisted). Ask for the host bundle together with the API questions, not after the first hypothesis fails.
+- **Assisted host collection reuses the mode-B bundle.** Do not invent a second script: hand over the same one-shot bundle, then merge the returned host plane with the live API evidence.
+- **API-only scripts emit only API-reachable commands.** Host-shell commands (systemctl, journalctl, host `df`, `uname`) never belong in an API-only script; take node facts from `kubectl get nodes -o json` and per-pod views from `kubectl exec`.
+- **Blind planes are evidence gaps, not health signals.** State which plane is missing in the report; never read absence as healthy.
 
 ### Step 0.2: Baseline facts
 

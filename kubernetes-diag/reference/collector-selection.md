@@ -20,7 +20,7 @@ Collector design constraint (layers 1–2): **full capture or fact discovery, ne
 - All modules are read-only.
 - User-discovered hints are clues, not replacement for modules.
 - Collectors produce normalized output into one bundle directory (`diag-bundle.sh`).
-- **Local vs remote access gates module choice**: remote (kubectl via API/proxy only) cannot run host-level modules — collect node facts via `kubectl get nodes -o json` and pod-internal views via `kubectl exec`, and state host-plane blind spots as evidence gaps.
+- **API-only vs host-shell access gates module choice**: with kubeconfig only, host-level modules cannot run — collect node facts via `kubectl get nodes -o json` and pod-internal views via `kubectl exec`, ask the customer to run the host collector bundle once (assisted), merge it, and state host-plane blind spots as evidence gaps. Never mix host-shell commands into an API-only script.
 - **Kubeconfig available → run the in-cluster channel first** (Step 0.7: `kubectl get --raw /api/v1/nodes/<node>/proxy/logs/{syslog,kern.log}`). It needs no host access, is read-only, and covers every node identically; only the module bundle (which needs a host shell) can add `/proc`, mount table, `crictl`, `containerd config dump`, and binary journald.
 
 ## Baseline — always run (assume nothing about the deployment)
