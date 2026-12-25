@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diag
-version: 2.0.0
+version: 2.1.0
 display_name: Kubernetes 诊断与服务排查
 display_name_en: Kubernetes Infrastructure and Service Diagnostics
 description: Diagnose Kubernetes infrastructure and the services running on it, not only nodes. Two evidence paths. (1) Node and control plane — kubelet, containerd/CRI, CNI, kube-proxy, etcd, OS resources, kernel, time sync, multi-master recovery. (2) Service and business chain — when Pods and Services look healthy but requests fail, validate controller readiness, then trace the failing request along the actual dependency chain of that system; components and their order vary by deployment, and silent failures (successful responses with missing data) are one class to check. Collects read-only node bundles or analyzes offline bundles, and runs proactive health inspections. Use for NodeNotReady, SandboxChanged, CrashLoopBackOff, runtime or cgroup-driver drift, Service ClusterIP failures, node restart chains, login or API failures, 502/504, timeouts, service dependency errors, cluster inspection, patrol, 巡检, post-deploy verification, periodic health check, and postmortems.
@@ -25,6 +25,8 @@ Default to **B** when unclear. Mode C skips symptom intake and enters `reference
 ## First move when a kubeconfig exists
 
 Pull node logs through the kubelet `/logs/` endpoint **before** asking for SSH, offline bundles, or screenshots. It is read-only, covers every node the same way, and needs no shell on the host. Load `reference/node-log-channel.md` for commands and limits. Empty `dmesg` is not "no kernel errors"; `journal/` is binary and needs a host shell.
+
+If there is no **working** kubeconfig yet — missing file, `server:` pointing at `localhost`/`127.0.0.1`, TLS failure after rewriting the address, or an unreachable endpoint — resolve it first with `reference/kubeconfig-access.md`: source → parse → loopback rewrite → TLS decision → reachability → permissions. Do not skip to SSH or offline bundles while the kubeconfig is merely unvalidated.
 
 ## Hard rules
 
@@ -74,6 +76,7 @@ This file is a **floor, not a ceiling**. If the observed failure matches no rule
 |---|---|
 | Mode A/B intake, baseline questions, collector selection, business call chain | `reference/phase0-intake.md` |
 | kubeconfig available / node syslog, kern.log, dmesg, restart timeline | `reference/node-log-channel.md` |
+| No usable kubeconfig yet: default path vs upload, loopback `server:`, TLS/network failure, missing RBAC | `reference/kubeconfig-access.md` |
 | User reports an abnormal Pod or service | `reference/symptom-validation.md` |
 | Phase 2–7 detail, hypothesis matrix, postmortem structure | `reference/analysis-phases.md` |
 | Mode C inspection | `reference/inspection-mode.md` |

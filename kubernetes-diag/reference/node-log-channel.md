@@ -2,6 +2,8 @@
 
 When a kubeconfig is available, **pull node logs through the kubelet API before** asking for SSH access, offline bundles, or customer screenshots. It is read-only, hits every node the same way, and needs no shell on the host.
 
+`available` means **validated**: the file parses, `server:` is not a loopback address, TLS and network succeed, and `kubectl auth can-i get nodes/log` allows the sweep. If any of that fails, run `reference/kubeconfig-access.md` first.
+
 ```bash
 N=v-pers-node2.example.net
 # 1) List what the endpoint exposes (root = that node's /var/log)
