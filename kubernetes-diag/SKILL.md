@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diag
-version: 2.2.0
+version: 2.3.0
 display_name: Kubernetes 诊断与服务排查
 display_name_en: Kubernetes Infrastructure and Service Diagnostics
 description: Diagnose Kubernetes infrastructure and the services running on it, not only nodes. Two evidence paths. (1) Node and control plane — kubelet, containerd/CRI, CNI, kube-proxy, etcd, OS resources, kernel, time sync, multi-master recovery. (2) Service and business chain — when Pods and Services look healthy but requests fail, validate controller readiness, then trace the failing request along the actual dependency chain of that system; components and their order vary by deployment, and silent failures (successful responses with missing data) are one class to check. Collects read-only node bundles or analyzes offline bundles, and runs proactive health inspections. Use for NodeNotReady, SandboxChanged, CrashLoopBackOff, runtime or cgroup-driver drift, Service ClusterIP failures, node restart chains, login or API failures, 502/504, timeouts, service dependency errors, cluster inspection, patrol, 巡检, post-deploy verification, periodic health check, and postmortems.
@@ -10,9 +10,30 @@ description_en: Diagnose Kubernetes infrastructure and its services end to end, 
 
 # Kubernetes Diagnostic Workflow — thin resolver
 
-Diagnose by collecting consistent node bundles, comparing nodes horizontally, then tracing one node vertically through kubelet → runtime → CNI → control-plane → OS. This file is a **router**; detailed procedures live in `reference/`.
+Diagnose by matching the question to the cheapest evidence that can answer it. When the host plane is involved, collect consistent node bundles, compare nodes horizontally, then trace one node vertically through kubelet → runtime → CNI → control-plane → OS. This file is a **router**; detailed procedures live in `reference/`.
 
-## Step 0 — mode gate (always first)
+## Question triage — before the mode gate
+
+Classify the question first. The class decides which evidence can answer it; the mode gate only decides the channel for that evidence. Heavy collection is not a default.
+
+| Question class | Answering evidence | Do not collect for it |
+|---|---|---|
+| Configuration provenance / expected state ("where is X configured", "what will be installed") | the artifact that defines the value: chart values, CR/StatefulSet env, ConfigMap/Secret, installer parameters, platform DB | node bundles, journald, runtime diff |
+| Runtime failure on nodes (NodeNotReady, restarts, OOM, disk, cgroup, CNI) | host plane: bundles, journald, crictl, kernel logs | platform DB, chart values |
+| Business request failure with healthy Pods | API objects, controller readiness, dependency chain, request logs | multi-node host bundles unless one hop needs them |
+| Capacity / no active failure | inspection modules | failure-phase deep dives |
+
+**Only collect what can change the answer.** If a plane cannot discriminate between the live hypotheses, do not collect it; if the answer needs it but it is unreachable, record that as a gap. Ascend one rung at a time:
+
+1. Defining artifact — values, CR, ConfigMap/Secret, installer parameters, source repo, platform DB.
+2. API objects — describe, events, controller status.
+3. Pod logs / `kubectl exec` read-only.
+4. Single-node host bundle — only when the question is on the host plane.
+5. Multi-node sweep / full mode A bundle — only when cross-node comparison is the discriminator (drift, node-specific fault, unknown cause spanning planes).
+
+Configuration provenance questions stop at rung 1–2 and do not enter the Phase 0–8 skeleton.
+
+## Step 0 — mode gate (diagnosis and inspection paths)
 
 Ask the user to choose:
 
@@ -86,8 +107,8 @@ This file is a **floor, not a ceiling**. If the observed failure matches no rule
 
 ## Completion criteria
 
-- Mode chosen and stated.
-- Evidence table built from normalized bundles / `/logs/` sweep.
-- Peer comparison and symptom validation recorded.
+- Question class stated; mode chosen and stated when the diagnosis or inspection path is entered.
+- Evidence table built from the cheapest sufficient source (defining artifact, API objects, `/logs/`, or normalized bundles); planes that were not needed are named as not needed, unreachable ones as gaps.
+- Peer comparison and symptom validation recorded when the host plane or Pods are involved.
 - Hypothesis or health score is evidence-backed with locators.
 - Report includes fix or recommended actions; postmortem includes prevention measures.
