@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diag
-version: 1.0.0
+version: 2.0.0
 display_name: Kubernetes 诊断
 display_name_en: Kubernetes Diagnostic
 description: Diagnose Kubernetes node and control-plane failures, and perform proactive cluster health inspections. Analyzes kubelet, containerd, crictl, CNI, flannel, kube-proxy, etcd, OS resources, time sync, and network data. Use when investigating K8s NodeNotReady, SandboxChanged, CrashLoopBackOff, container runtime drift, cgroup driver mismatch, Service ClusterIP failures, multi-master control-plane recovery issues, or when performing cluster health inspection, patrol, 巡检, post-deploy verification, or periodic health check.
