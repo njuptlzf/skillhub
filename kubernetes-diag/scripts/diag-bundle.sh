@@ -112,19 +112,21 @@ ls -R "$OUTDIR" | head -200
 
 # ---- self-check: manifest + bundle-level validity gate ----------------------------------------
 [ -f "$OUTDIR/00-items.tsv" ] || : > "$OUTDIR/00-items.tsv"
-NONEMPTY=$(find "$OUTDIR" -type f -size +0c | wc -l | tr -d ' ')
-TOTAL=$(find "$OUTDIR" -type f | wc -l | tr -d ' ')
+ITEMS=$(wc -l < "$OUTDIR/00-items.tsv" | tr -d ' ')
+OKN=$(awk -F'\t' '$2=="ok"' "$OUTDIR/00-items.tsv" | wc -l | tr -d ' ')
+GAPS=$(( ITEMS - OKN ))
 {
     echo "diag-bundle manifest | host=$(hostname) | $(date -Iseconds) | window: $SINCE ~ $UNTIL"
-    echo "files=$TOTAL nonempty=$NONEMPTY"
+    echo "items=$ITEMS ok=$OKN gaps=$GAPS"
     echo ""
-    printf '%-44s %-8s %-6s %-6s %s\n' file rc bytes secs description
-    awk -F'\t' '{printf "%-44s %-8s %-6s %-6s %s\n", $1, $2, $3, $4, $5}' "$OUTDIR/00-items.tsv"
+    printf '%-40s %-8s %-4s %-7s %-5s %s\n' file status rc bytes secs description
+    awk -F'\t' '{printf "%-40s %-8s %-4s %-7s %-5s %s\n", $1, $2, $3, $4, $5, $6}' "$OUTDIR/00-items.tsv"
 } > "$OUTDIR/00-manifest.txt"
 echo ""
-echo "=== COLLECTED: $NONEMPTY/$TOTAL non-empty files (see 00-manifest.txt) ==="
-if [ "$NONEMPTY" -eq 0 ]; then
-    echo "BUNDLE INVALID: every file is empty — the collector did not run."
+echo "=== COLLECTED: $OKN/$ITEMS items produced content (gaps: $GAPS; see 00-manifest.txt) ==="
+awk -F'\t' '$2!="ok" {print "  gap: " $1 "  status=" $2 "  rc=" $3}' "$OUTDIR/00-items.tsv"
+if [ "$OKN" -eq 0 ]; then
+    echo "BUNDLE INVALID: no item produced content — the collector did not run."
     echo "Send 00-preflight.txt instead; it names the cause (missing tool / not root / no permission)."
     echo "Do NOT send this bundle."
     exit 2

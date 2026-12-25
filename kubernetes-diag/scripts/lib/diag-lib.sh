@@ -54,9 +54,16 @@ run() {
             echo "### [diag-lib] command exited with status $rc (124 = timed out after ${tsec}s)"
         fi
     } > "$OUTDIR/$fname"
-    local dur=$(( $(date +%s) - t0 )) bytes
+    local dur=$(( $(date +%s) - t0 )) bytes hdr body st=ok
     bytes=$(wc -c < "$OUTDIR/$fname" 2>/dev/null | tr -d ' ')
-    printf '%s\t%s\t%s\t%s\t%s\n' "$fname" "$rc" "${bytes:-0}" "$dur" "$desc" >> "$OUTDIR/00-items.tsv"
+    hdr=$(head -n 3 "$OUTDIR/$fname" 2>/dev/null | wc -c | tr -d ' ')
+    body=$(( ${bytes:-0} - ${hdr:-0} ))
+    if [ "$rc" -eq 124 ]; then st=timeout
+    elif [ "$rc" -eq 127 ]; then st=notfound
+    elif [ "$rc" -ne 0 ]; then st=error
+    elif [ "$body" -le 0 ]; then st=empty
+    fi
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$fname" "$st" "$rc" "${bytes:-0}" "$dur" "$desc" >> "$OUTDIR/00-items.tsv"
     return 0
 }
 
