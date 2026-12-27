@@ -98,7 +98,7 @@ Business-specific diagnosis belongs to business skills/docs, not here.
 
 | # | Date | Fault class | Model / effort | Condition order | Live or replay | Blind | Correctness A/B | Time A/B | Tokens/tool calls A/B | Evidence A/B | Wrong turns A/B | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | — | — | — | — | — | — | — | — | — | — | — | — |
+| 1 | 2026-12-27 | service/business-chain — CNPG nightly backup failure via S3-compatible gateway (object-store upload chain) | session default, same for both arms (not separately pinned) | B-first (order forced by the skill-disable mechanism, not coin) | replay (raw bundle collected 2026-12-25 during the failure era; dirs renamed neutral, no skill artifacts) | yes | 2 / 2 | ~12 min / ~11 min (B approx) | not captured | +6 / +6 (all spot-checked locators real) | 0 / 0 | Both arms independently converged on the same refined mechanism (barman read-timeout 60s < gateway CompleteMultipartUpload assembly 91–100s → first complete succeeded and consumed the parts → retry hit 500 missing-part → 404 NoSuchUpload → exit 1; data intact but marked failed; onset explained by backup size growth crossing the 60s threshold). Ground truth was refined by the arms themselves (see evaluator dossier). N=1 — no decision rule fires; no trim-regression evidence; informal H1 support. |
 | 2 | — | — | — | — | — | — | — | — | — | — | — | — |
 | 3 | — | — | — | — | — | — | — | — | — | — | — | — |
 
