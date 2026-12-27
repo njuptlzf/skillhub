@@ -11,6 +11,10 @@ This file pre-registers the method so that the keep/trim/delete decision is made
   quality benefit — the model reasons the same way without them. Supported indirectly by one observation:
   in real sessions so far the model never followed the phase skeleton, and outcome quality did not visibly
   depend on it. (Observation only, not a measurement — that is what this evaluation is for.)
+  **Update 2026-12-27:** on that evidence the redundant step/checklist documents (`analysis-phases`,
+  `symptom-validation`, `business-call-chain`, `intake-questions`, `postmortem-template`) were deleted by
+  owner decision before the 6-week window elapsed — see the Decision record. `phase0-intake` and
+  `analysis-playbook` are retained as operational references. H1 remains unconfirmed for the retained docs.
 - **H2 (hard constraints matter):** the hard rules (read-only, "reported success is not evidence", stale-pod GC
   lag, Pod≠service, no whitelist capture) and the collectors (`scripts/`) change behavior for the better
   (fewer wrong turns, faster evidence, no customer-system mutation).
@@ -110,31 +114,35 @@ sanitized: fault class and behavior pattern only, no customer, host, product or 
 
 ## Decision record
 
-_(filled in only when a rule above fires)_
-
-- Rule fired: —
-- Date: —
-- Change made: —
-- Evidence summary: —
+- Rule fired: Rule 4 rationale (insufficient usage → default trim), applied early by explicit owner direction
+- Date: 2026-12-27
+- Change made: deleted `analysis-phases.md`, `symptom-validation.md`, `business-call-chain.md`,
+  `intake-questions.md`, `postmortem-template.md` (410 lines). Before deletion, their unique hard rules were
+  migrated to a single home: postmortem must-include structure → `SKILL.md` Phase 8; stale-Pod presentation
+  rule → `important-rules.md` rule 14; baseline question skeleton → `phase0-intake.md` Step 0.2; everything
+  else was verified duplicated in `SKILL.md`, `important-rules.md` or `analysis-playbook.md` (grep audit of
+  all five documents). `phase0-intake.md` (mode/access gate, API vs host plane) and `analysis-playbook.md`
+  (evidence protocol, hypothesis matrix, Pod ≠ service verdicts, fix protocol) are retained — they carry
+  operational content the rules only summarize. The A/B evaluation stays open; since Rule 4's 6-week window
+  had not elapsed, this trim is recorded as an **owner decision**, not as a confirmed H1.
+- Evidence summary: zero observed sessions opened any phase/step document; the five documents' hard rules
+  mapped entirely onto `SKILL.md` / `important-rules.md` / `analysis-playbook.md` except the three migrated
+  items listed above; scripts (`scripts/`, 825 lines) were untouched.
 
 ## Frozen files (until a rule above fires)
 
 The freeze is declared **here only** — the frozen documents themselves and `SKILL.md` carry no in-file
-freeze markers, so the frozen text stays byte-identical to baseline commit `7ba011f` (the last commit
-before this paragraph was written). Verify with:
+freeze markers, so the frozen text stays byte-identical to baseline commit `7ba011f` (the commit that
+migrated the step-doc rules and immediately precedes the 2026-12-27 trim recorded above). Verify with:
 
 ```
-git diff 7ba011f -- kubernetes-diag/reference/{phase0-intake,analysis-phases,analysis-playbook,symptom-validation,business-call-chain,postmortem-template,intake-questions}.md
+git diff 2debb9f -- kubernetes-diag/reference/{phase0-intake,analysis-playbook}.md
 ```
 
-An empty diff means the freeze held. When a decision rule above fires, move the pin to the merge commit
-that records the fired decision in the same change, so the next baseline starts from a recorded decision.
-Do not edit the frozen documents on impression.
+An empty diff means the freeze held. The other five documents previously listed below were deleted by the
+recorded 2026-12-27 decision — that removal is the decision itself, not a freeze violation. When a decision
+rule fires next, move the pin to the merge commit that records it, so the next baseline starts from a
+recorded decision. Do not edit the frozen documents on impression.
 
 - `phase0-intake.md`
-- `analysis-phases.md`
 - `analysis-playbook.md`
-- `symptom-validation.md`
-- `business-call-chain.md`
-- `postmortem-template.md`
-- `intake-questions.md`
