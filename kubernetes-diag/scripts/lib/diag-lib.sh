@@ -102,8 +102,9 @@ flag_value() {
 # env_value <pid> <NAME> — value of an environment variable.
 env_value() { proc_env "$1" | sed -n "s/^$2=//p" | head -1; }
 
-# etcd_cfg <pid> <key> — effective etcd setting. Precedence: --<key>= flag, then ETCD_<KEY> env
-# (Bitnami-style images configure via env). key uses etcd flag spelling (data-dir, listen-client-urls, ...).
+# etcd_cfg <pid> <key> — effective etcd setting. Precedence: --<key>= flag, then ETCD_<KEY> env.
+# etcd accepts either form; env-only configuration is common for containerized etcd, so flags alone
+# are not sufficient. key uses etcd flag spelling (data-dir, listen-client-urls, ...).
 etcd_cfg() {
     local pid="$1" key="$2" v
     v="$(flag_value "$pid" "$key")"
