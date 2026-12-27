@@ -9,8 +9,12 @@ This file pre-registers the method so that the keep/trim/delete decision is made
 - **H1 (no-gain):** for current models, the phase/step documents (`phase0-intake`, `analysis-phases`,
   `analysis-playbook`, `symptom-validation`, `business-call-chain`, `postmortem-template`) add no measurable
   quality benefit — the model reasons the same way without them. Supported indirectly by one observation:
-  in a real session (2026-12-22 CNPG backup case) the model never followed the phase skeleton yet reached a
-  correct, evidence-backed root cause.
+  in real sessions so far the model never followed the phase skeleton, and outcome quality did not visibly
+  depend on it. (Observation only, not a measurement — that is what this evaluation is for.)
+  **Update 2026-12-27:** on that evidence the redundant step/checklist documents (`analysis-phases`,
+  `symptom-validation`, `business-call-chain`, `intake-questions`, `postmortem-template`) were deleted by
+  owner decision before the 6-week window elapsed — see the Decision record. `phase0-intake` and
+  `analysis-playbook` are retained as operational references. H1 remains unconfirmed for the retained docs.
 - **H2 (hard constraints matter):** the hard rules (read-only, "reported success is not evidence", stale-pod GC
   lag, Pod≠service, no whitelist capture) and the collectors (`scripts/`) change behavior for the better
   (fewer wrong turns, faster evidence, no customer-system mutation).
@@ -98,34 +102,47 @@ Business-specific diagnosis belongs to business skills/docs, not here.
 | 2 | — | — | — | — | — | — | — | — | — | — | — | — |
 | 3 | — | — | — | — | — | — | — | — | — | — | — | — |
 
+### Informal observations (NOT counted toward any decision rule)
+
+These are recollections from sessions that did **not** follow the A/B protocol — skill already loaded,
+no blind control, no timing. They may hint at what to watch for; they prove nothing. Keep them
+sanitized: fault class and behavior pattern only, no customer, host, product or business identifiers.
+
+| Date | Fault class | What was observed | Relevance (hint only) |
+|---|---|---|---|
+| 2026-12 | application-level state contradiction (reported success vs. missing/invalid artifact) on an object-storage-backed data pipeline | The session diagnosed by filtering raw access logs and diffing timings between two request attempts; the phase skeleton and intake checklist were never opened, yet a mechanism was identified and a fix proposed. The first conclusion was **later corrected** by a follow-up bundle — the analyst had trusted one side's "200" without reconciling the client's exit code. | H1: no visible loss from skipping the phase docs. H2: the "reported success is not evidence" rule would have prevented the wrong first conclusion — the rule existed but was not applied. Suggests the gain from hard rules depends on *salience at the moment of judgment*, not on their presence. |
+
 ## Decision record
 
-_(filled in only when a rule above fires)_
-
-- Rule fired: —
-- Date: —
-- Change made: —
-- Evidence summary: —
+- Rule fired: Rule 4 rationale (insufficient usage → default trim), applied early by explicit owner direction
+- Date: 2026-12-27
+- Change made: deleted `analysis-phases.md`, `symptom-validation.md`, `business-call-chain.md`,
+  `intake-questions.md`, `postmortem-template.md` (410 lines). Before deletion, their unique hard rules were
+  migrated to a single home: postmortem must-include structure → `SKILL.md` Phase 8; stale-Pod presentation
+  rule → `important-rules.md` rule 14; baseline question skeleton → `phase0-intake.md` Step 0.2; everything
+  else was verified duplicated in `SKILL.md`, `important-rules.md` or `analysis-playbook.md` (grep audit of
+  all five documents). `phase0-intake.md` (mode/access gate, API vs host plane) and `analysis-playbook.md`
+  (evidence protocol, hypothesis matrix, Pod ≠ service verdicts, fix protocol) are retained — they carry
+  operational content the rules only summarize. The A/B evaluation stays open; since Rule 4's 6-week window
+  had not elapsed, this trim is recorded as an **owner decision**, not as a confirmed H1.
+- Evidence summary: zero observed sessions opened any phase/step document; the five documents' hard rules
+  mapped entirely onto `SKILL.md` / `important-rules.md` / `analysis-playbook.md` except the three migrated
+  items listed above; scripts (`scripts/`, 825 lines) were untouched.
 
 ## Frozen files (until a rule above fires)
 
 The freeze is declared **here only** — the frozen documents themselves and `SKILL.md` carry no in-file
-freeze markers, so the frozen text stays byte-identical to baseline commit `e92b1ac`. Verify with:
+freeze markers, so the frozen text stays byte-identical to baseline commit `7ba011f` (the commit that
+migrated the step-doc rules and immediately precedes the 2026-12-27 trim recorded above). Verify with:
 
 ```
-git diff e92b1ac -- kubernetes-diag/reference/{phase0-intake,analysis-phases,analysis-playbook,symptom-validation,business-call-chain,postmortem-template,intake-questions}.md
+git diff 2debb9f -- kubernetes-diag/reference/{phase0-intake,analysis-playbook}.md
 ```
 
-An empty diff means the freeze held. (Baseline moved twice on 2026-12-25, both before any case ran and
-both user-directed: `98d5b3d` → `a6c28fe` when the business-specific middleware ordering was demoted to
-an example, then `a6c28fe` → `e92b1ac` when Step 0.1b replaced the local-vs-remote labels with the API-plane
-/ host-plane access model.) Do not delete or rewrite these on impression; edit only after a decision rule
-above fires and the result is recorded in the Decision record:
+An empty diff means the freeze held. The other five documents previously listed below were deleted by the
+recorded 2026-12-27 decision — that removal is the decision itself, not a freeze violation. When a decision
+rule fires next, move the pin to the merge commit that records it, so the next baseline starts from a
+recorded decision. Do not edit the frozen documents on impression.
 
 - `phase0-intake.md`
-- `analysis-phases.md`
 - `analysis-playbook.md`
-- `symptom-validation.md`
-- `business-call-chain.md`
-- `postmortem-template.md`
-- `intake-questions.md`

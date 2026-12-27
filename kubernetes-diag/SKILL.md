@@ -1,6 +1,6 @@
 ---
 name: kubernetes-diag
-version: 2.3.2
+version: 2.4.0
 display_name: Kubernetes 诊断与服务排查
 display_name_en: Kubernetes Infrastructure and Service Diagnostics
 description: Diagnose Kubernetes infrastructure and the services running on it, not only nodes. Two evidence paths. (1) Node and control plane — kubelet, containerd/CRI, CNI, kube-proxy, etcd, OS resources, kernel, time sync, multi-master recovery. (2) Service and business chain — when Pods and Services look healthy but requests fail, validate controller readiness, then trace the failing request along the actual dependency chain of that system; components and their order vary by deployment, and silent failures (successful responses with missing data) are one class to check. Collects read-only node bundles or analyzes offline bundles, and runs proactive health inspections. Use for NodeNotReady, SandboxChanged, CrashLoopBackOff, runtime or cgroup-driver drift, Service ClusterIP failures, node restart chains, login or API failures, 502/504, timeouts, service dependency errors, cluster inspection, patrol, 巡检, post-deploy verification, periodic health check, and postmortems.
@@ -64,7 +64,9 @@ If there is no **working** kubeconfig yet — missing file, `server:` pointing a
 - Stale Pods (`ContainerStatusUnknown` / `Evicted`, high AGE after a node restart) are GC lag, not active failures; classify and dismiss them explicitly.
 - Separate generic Kubernetes facts from installer-specific behavior.
 - Collectors follow the **three-layer rule** (`reference/collector-selection.md`): built in = primitives + fact discoverers (`scripts/lib/diag-lib.sh`, baseline modules); never built in = environment-specific *answers* (ports, paths, layouts, product/customer logic). Capture fully or derive from processes — never whitelists. Kubernetes has many installation methods; a module that assumes one is an optional increment, not the baseline.
-- If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: source `scripts/lib/diag-lib.sh` for primitives/discoverers, write only the problem-specific logic, output under `$OUTDIR/dynamic/`, and execute it once before delivery. Details: `reference/important-rules.md` §16.
+- If fixed collectors cannot answer the current question, generate a targeted read-only script on the spot: source `scripts/lib/diag-lib.sh` for primitives/discoverers, write only the problem-specific logic, output under `$OUTDIR/dynamic/`. Details: `reference/important-rules.md` §16.
+- **A one-shot script is written for an operator who cannot inspect anything and cannot be reached by you.** It must self-discover targets, verify every captured file (OK / EMPTY / FAILED with reason), never exit silently (every path ends with a plain-language summary + tarball), and never hide or swallow errors. Verify the script by inspection, dry-run with the target absent, and feeding real captured data — **never by building a test environment**. Details: §19, §22.
+- **Read returned bundles at file level.** A listing's size column can show 0 bytes for a complete archive; use `tar -tvzf` or extract and `wc -c`, and compare with the bundle's own summary/manifest before concluding anything is empty. Details: §23.
 - Analysis hints ("What to look for" / "Typical signs" lists) and `*-grep` files are **non-exhaustive navigation aids**, never whitelists or negative evidence. Read and search the full captures (`01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`); absence of error lines never proves health. Details: `reference/important-rules.md` §20.
 
 ## When this skill does not fit the symptom
@@ -82,14 +84,14 @@ This file is a **floor, not a ceiling**. If the observed failure matches no rule
 ## Phase skeleton (diagnosis A/B)
 
 0. Intake + collector selection + normalize bundles → `reference/phase0-intake.md`
-1. Inventory, symptom validation, timeline → `reference/symptom-validation.md`
+1. Inventory, symptom validation (Pod ≠ service verdicts), timeline → `reference/analysis-playbook.md` "Pod Status ≠ Service Status Protocol"
 2. Horizontal runtime diff (kubelet cgroupDriver, effective SystemdCgroup, containerd/runc versions, cgroup fs, CRI endpoint, CNI paths)
 3. Kubelet / containerd restart chain
 4. CNI, Service network, control-plane entrypoint
 5. OS resources, kernel, time, external triggers
 6. Ranked root-cause hypothesis matrix
 7. Fix recommendation by blast radius
-8. Postmortem (timeline, evidence, layered root cause, missed signals, fix, **prevention measures**) → `reference/postmortem-template.md`
+8. Postmortem (timeline with evidence locators, layered root cause — upper-layer cause / mid-layer mechanism / lower-layer trigger, diagnostic traps, fix, **prevention measures each tied to the specific evidence that justifies it**, reusable lessons)
 
 **Fast path**: after the `/logs/` sweep, if one horizontal diff establishes a concrete cause with a locator and the fix is local/low-blast-radius, go to Phase 7 without forcing Phases 3–6. Do not take the fast path for multi-node, cross-service, wide-blast-radius, or mode C cases — the log sweep still applies, but the analysis goes through the normal phases.
 
@@ -100,11 +102,11 @@ This file is a **floor, not a ceiling**. If the observed failure matches no rule
 | Mode A/B intake, baseline questions, collector selection, business call chain | `reference/phase0-intake.md` |
 | kubeconfig available / node syslog, kern.log, dmesg, restart timeline | `reference/node-log-channel.md` |
 | No usable kubeconfig yet: default path vs upload, loopback `server:`, TLS/network failure, missing RBAC | `reference/kubeconfig-access.md` |
-| User reports an abnormal Pod or service | `reference/symptom-validation.md` |
-| Phase 2–7 detail, hypothesis matrix, postmortem structure | `reference/analysis-phases.md` |
+| User reports an abnormal Pod or service | `reference/analysis-playbook.md` (Pod Status ≠ Service Status Protocol) |
+| Phase 2–7 detail, hypothesis matrix, fix protocol | `reference/analysis-playbook.md` |
 | Mode C inspection | `reference/inspection-mode.md` |
 | Full rule list before finalizing a report | `reference/important-rules.md` |
-| Other per-topic knowledge | `reference/intake-questions.md`, `collector-selection.md`, `component-specific-checks.md`, `diagnostic-file-map.md`, `business-call-chain.md`, `industry-baseline.md`, `inspection-baseline.md`, `inspection-report-template.md`, `examples/redis-silent-failure.md` |
+| Other per-topic knowledge | `collector-selection.md`, `component-specific-checks.md`, `diagnostic-file-map.md`, `industry-baseline.md`, `inspection-baseline.md`, `inspection-report-template.md`, `examples/redis-silent-failure.md` |
 | Maintaining / trimming this skill (evaluation, deleting phase docs) | `reference/skill-evaluation.md` |
 
 ## Completion criteria

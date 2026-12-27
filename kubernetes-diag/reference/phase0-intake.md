@@ -38,7 +38,7 @@ Rules:
 
 ### Step 0.2: Baseline facts
 
-Use [intake-questions.md](reference/intake-questions.md).
+Baseline questions, all optional — the agent auto-collects and verifies these facts from the cluster regardless of the answers: node count and roles, problem nodes, deployment type, runtime, operations right before onset, onset vs first-detection times. The onset→detection gap sets the collection window (`journalctl --since`, event backtracking depth).
 
 Rules:
 
@@ -114,5 +114,4 @@ When all Pods and Services look healthy but a business operation fails, verify c
 **4. Generate targeted verification commands:**
 When existing logs are insufficient, generate read-only diagnostic commands specific to the inferred component and ask the user to run them. Commands must be tailored to the actual configuration and suspected failure mode, not generic templates.
 
-For detailed methodology, see [reference/business-call-chain.md](reference/business-call-chain.md).
 For a real-world case where this approach identified Redis as root cause, see [examples/redis-silent-failure.md](examples/redis-silent-failure.md).
