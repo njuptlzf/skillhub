@@ -7,7 +7,7 @@ Only generic Kubernetes files are listed here. Project-specific or installer-spe
 > **Non-exhaustive / full-capture-first rule:**
 > - Every `What to look for` list below is a set of **starting hints, not a whitelist of failure modes**. A symptom that matches none of the listed strings is normal — analyze it from the full logs and state, not from keyword absence.
 > - `01c-kubelet-grep.log`, `03b-containerd-grep.log`, `11b-dmesg-grep.txt`, and `journal-grep.log` (from `diag-systemd-service.sh`) are **navigation indexes over full captures**, not primary evidence and not filters on what gets collected. Always confirm against and fall back to the full files: `01-kubelet.log`, `03-containerd.log`, `11-dmesg.txt`, `journal.log`.
-> - **Absence of `error` / `fail` lines does not prove health.** Silent failures (for example Redis returning null data while logging nothing — see `examples/redis-silent-failure.md`) leave error-greps completely empty. When logs are quiet but users report a fault, trace dependencies and run targeted read-only probes (`important-rules.md` §16, `business-call-chain.md`).
+> - **Absence of `error` / `fail` lines does not prove health.** Silent failures (for example Redis returning null data while logging nothing — see `examples/redis-silent-failure.md`) leave error-greps completely empty. When logs are quiet but users report a fault, trace dependencies and run targeted read-only probes (`important-rules.md` §16, `phase0-intake.md` Step 0.6).
 
 ## 00-runtime-summary.txt
 
